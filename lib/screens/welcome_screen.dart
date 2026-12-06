@@ -253,8 +253,50 @@ class WelcomeScreen  extends  StatelessWidget {
                         color: Color(0xFF0F172A),
                       ),
                     ),
-
+                const SizedBox(height: 36),
+                _buildStepRow( '1', 'Sign up anonymously', 'CChoose a pseudonym and minimal profile'),
+                    _buildStepRow('2', 'Choose a therapy type or join a peer support circle', 'CBT, DBT, Mindfulness,or peer support'),
+                    _buildStepRow('3', 'Book anonymous sessions or start  self-guided modules', 'Flexible format: chat, audio, or video'),
+                    _buildStepRow('4', 'Track progress, get resources and adjust care plan', 'Monitor your progress and outcomes'),
+                  ],
+                ),
+              ),
             ),
+          ),
+        ],
+      ),
+    ),
+    );
+  }
+  Widget _buildFeatureCard({
+    required IconData icons,
+    required Color iconBg,
+    Color? iconColor,
+    required String title,
+    required String desc,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: iconBg,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Icon(icon, color: iconColor,  size: 24,),
+        ),
+        const SizedBox( height: 12),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF0F172A),
+        )
+      ],
+    )
 
       ],
       ),
