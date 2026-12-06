@@ -188,12 +188,74 @@ class WelcomeScreen  extends  StatelessWidget {
                             title: 'End-to-End Encryption',
                             desc:
                         'All messages and sessions are fully encrypted for your privacy',
-                        ]
-                      }
-                    )
-                  ]
-                )
+                          ),
+                          _buildFeatureCard(
+                        icons: Icons.chat_bubble_outline,
+                        iconBg: const Color(0xFFDBEAFE),
+                        iconColor: const Color(0xFF2563EB),
+                        title: 'Flexible Sessions',
+                        desc:
+                        'Choose from chat, audio or Video sessions that work for you',
+                          ),
+                          _buildFeatureCard(
+                        icon:Icons.shield_outlined,
+                        iconBg: const Color(0xFFDCFCE7),
+                        iconColor: const Color (0xFF16A34A),
+                        title: 'Safety First',
+                        desc:
+                            'Active moderation and safety triage for  your protection',
+                          ),
+                        ];
+                        if (isWide) {
+                          return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: items
+                            .map((item) => Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: item,
+                          ),
+                        ))
+                            .toList(),
+                      );
+                        }
+                        return Column(
+                          children: items
+                              .map((item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 24),
+                            child: item,
+                          ))
+                              .toList(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ),
+          ),
+
+          //How It Works
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 56),
+            color: const Color(0xFFF8FAFC),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
+                  children: [
+                    const Text(
+                      'How It Works',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+
+            ),
+
       ],
       ),
     )
