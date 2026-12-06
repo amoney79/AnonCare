@@ -294,12 +294,68 @@ class WelcomeScreen  extends  StatelessWidget {
             fontSize: 16,
             fontWeight: FontWeight.w600,
             color: Color(0xFF0F172A),
-        )
+        ),
+          ),
+        const SizedBox(height: 6),
+        Text(
+          desc,
+          style: const TextStyle(
+            fontSize: 14,
+            height: 1.5,
+            color: Color(0xFF475569),
+          ),
+        ),
       ],
-    )
-
-      ],
+    );
+  }
+  Widget _buildStepRow(String step, String title, String desc) {
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 24),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: Color(0xFF4F46E5),
+                  shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              num,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0F172A),
+                  ),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  desc,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF475569),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
-    )
+    );
   }
 }
