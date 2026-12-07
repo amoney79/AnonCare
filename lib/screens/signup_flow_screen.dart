@@ -189,8 +189,93 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
           ] else ...[
             const Text(
             'Pick your avatar',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0F172A),
+            ),
         ),
-              )
+
+        const SizedBox(height: 8),
+      const Text(
+      'Choose an avatar to represent yourself in the app',
+      style: TextStyle( fontSize: 15, color: Color(0xFF475569),
+      ),
+      const SizedBox(height: 24),
+      GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 4,
+          crossAxisSpacing: 14,
+          mainAxisSpacing: 14,
+        ),
+          itemsCount: kAvatars.length,
+          itemBuilder: (context, index) {
+          final avatar = kAvatars[index];
+          final isSelected = _selectedAvatar == avatar.id;
+          return GestureDetector(
+            onTap: () => setState(() => _selectedAvatar = avatar.id),
+      child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+        decoration: BoxDecoration(
+        color: avatar.bgColor,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+      color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+      width: 3,
+      ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+      avatar.emoji,
+      style: const TextStyle( fontSize: 34),
+      ),
+
+      if(isSelected)
+        Positioned(
+      top: -6,
+      right: -6,
+      child: Container(
+      width: 24,
+      height: 24,
+      decoration: const BoxDecoration(
+      color: Color(0xFF4F46E5),
+      shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.check, size: 14, color: Colors.white),
+      ),
+      ),
+      ],
+      ),
+      );
+      },
+      ),
+      const SizedBox(height: 28),
+      Row(
+        children: [
+          Expanded(
+      child: OutlinedButton(
+      onPressed: () => setState(() => _step = 1),
+      style: OutlinedButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: const Color(0xFF334155),
+      side: const BorderSide(color: Color(0xFFCbd55e1)),
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      ),
+      ),
+      child: const Text(
+      'Back',
+      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+      ),
+      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
               ]
             ),
           ),
