@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
 import '../services/app_state_repository.dart';
@@ -242,18 +244,92 @@ return Scaffold(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
-              )
               ),
               ),
-
-
-                )
               ),
               ],
+                ),
+                  if(_showSafetyMenu)
+                    Container(
+                      width:  double.infinity,
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFECACA)),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                        Text(
+                          'Safety & Crisis Support',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF7F1D1D),
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+              ". If you're in crisis, call 988 (Suicide & Crisis Lifeline)\n"
+              ". You can end this session at any time\n"
+              ". Report any concerns to our moderation team",
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: Color(0xFF991B1B),
+              ),
+                      ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              ),
+
+              //audio/video controls Bar
+              Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: const BoxDecoration( color: Color(0xFFE2E8F0))),
+              border:
+              Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _controlCircleButton(
+              icon: _isMuted ? Icons.mic_off : Icons.mic,
+              bg: _isMuted ? const Color(0xFFFEE2E2) : Colors.white,
+              fg: _isMuted
+                ? const Color(0xFFDC2626)
+                : const Color(0xFF334155),
+              onTap: () => setState(() => _isMuted = !_isMuted),
+              ),
+              const SizedBox(width: 16),
+              _controlCircleButton(
+              icon: _isVideoOff ? Icons.videocam_off : Icons.videocam,
+              bg: _isVideoOff
+                  ? const Color(0xFFFEE2E2)
+                  : const Color(0xFF334155),
+              onTap: () => setState(() => _isVideoOff = !_isVideoOff),
+              ),
+              const SizedBox(width: 16),
+              _controlCircleButton(
+              icon: Icons.call_end,
+              bg: const Color(0xFFDC2626),
+              fg: Colors.white,
+              onTap: _finishAndExit,
+              ),
+              ],
+              ),
+              ),
+
+              //Message List
+              Expanded(
+              ],
               )
-        )
-    ),
-)
+
 }
     })
   }
