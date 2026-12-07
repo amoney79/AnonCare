@@ -152,7 +152,87 @@ class TherapistRegisterScreen extends StatefulWidget {
                     validator: (v) => (v == null || v.trim().isEmpty)
                           ?'Please enter your specialty'
                           : null,
-                  )
+                  ),
+                  const SizedBox(height: 18),
+
+                  Row(
+                    children: [
+                      Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildLabel('Years of Experience'),
+                              TextFormField(
+                                controller: _experienceController,
+                                  keyboardType: TextInputType.number,
+                                decoration: _inputDecoration('e.g., 8'),
+                                validator: (v) => (v == null || v.trim().isEmpty)
+                                  ? 'Required'
+                                    : null,
+                              ),
+                            ],
+                          ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildLabel('Availability'),
+                              DropdownButtonFormField<String>(
+                                initialValue: _availability,
+                                decoration: _inputDecoration(''),
+                                items: const [
+                                  DropdownMenuItem(
+                                      value: 'Available today',
+                                    child: Text('Available today'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Next Available: Tomorrow',
+                                    child: Text('Tomorrow'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Available this week ',
+                                    child: Text('This Week'),
+                                  ),
+                                ],
+                                onChanged: (val){
+                                  if(val != null) {
+                                    setState (() => _availability = val);
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  _buildLabel('Supported Session Formats'),
+                  Wrap(
+                    spacing: 10,
+                    children: [
+                      _formatChip('chat', 'Chat', Icons.chat_bubble_outline),
+                      _formatChip('audio', 'Audio', Icons.mic_none),
+                      _formatChip('video', 'Video', Icons.videocam_outlined),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  _buildLabel('Short Bio'),
+                  TextFormField(
+                    controller: _bioController,
+                    maxLines: 3,
+                    decoration: _inputDecoration(
+                      'Describe your approach and areas of expertise...',
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Please provide a short bio'
+                        : null,
+                  ),
+                  const SizedBox(height: 28),
                 ],
               ),
             ),
@@ -167,5 +247,7 @@ class TherapistRegisterScreen extends StatefulWidget {
   _buildLabel(String s) {}
 
   InputDecoration? _inputDecoration(String s) {}
+
+  _formatChip(String s, String t, IconData chat_bubble_outline) {}
 
   }
