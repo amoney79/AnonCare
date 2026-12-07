@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
 import '../services/app_state_repository.dart';
@@ -51,12 +53,64 @@ class TherapistRegisterScreen extends StatefulWidget {
       bio: _bioController.text.trim(),
     );
 
+    widget.repository.registerTherapist(newTherapist);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${newTherapist.pseudonym} registered and is now live for matching!',
+        ),
+      backgroundColor: const Color(0xFF16A34A),
+        ),
+    );
+    widget.onRegistered();
   }
 
   @override
   Widget build(BuildContext context) {
-    // TODO: implement build
-    throw UnimplementedError();
+    return Scaffold(
+      appBar: appBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        title: const Text(
+          'Therapist Registration',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+        bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Container(color: const Color(0xFFE2E8F0), height: 1),
+        ),
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment:  CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Join as a Licensed Practitioner',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
+
+  PreferredSizeWidget? appBar({required Color backgroundColor, required Color surfaceTintColor, required Text title, required PreferredSize bottom}) {}
 
   }
