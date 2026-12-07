@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
 import '../services/app_state_repository.dart';
@@ -8,17 +6,18 @@ class TherapistRegisterScreen extends StatefulWidget {
   final AppStateRepository repository;
   final VoidCallback onRegistered;
 
-  const TherapistRegisterScreen ({
+  const TherapistRegisterScreen({
     super.key,
     required this.repository,
     required this.onRegistered,
-});
+  });
 
   @override
   State<TherapistRegisterScreen> createState() =>
       _TherapistRegisterScreenState();
-  }
-  class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
+}
+
+class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _pseudonymController = TextEditingController();
   final _specialtyController = TextEditingController();
@@ -30,7 +29,7 @@ class TherapistRegisterScreen extends StatefulWidget {
   final Set<String> _selectedSessionTypes = {'chat'};
 
   @override
-  void dispose(){
+  void dispose() {
     _pseudonymController.dispose();
     _specialtyController.dispose();
     _experienceController.dispose();
@@ -39,9 +38,10 @@ class TherapistRegisterScreen extends StatefulWidget {
   }
 
   void _submit() {
-    if(!_formKey.currentState!.validate() || _selectedSessionTypes.isEmpty) {
+    if (!_formKey.currentState!.validate() || _selectedSessionTypes.isEmpty) {
       return;
     }
+
     final newTherapist = Therapist(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       pseudonym: _pseudonymController.text.trim(),
@@ -56,19 +56,21 @@ class TherapistRegisterScreen extends StatefulWidget {
     widget.repository.registerTherapist(newTherapist);
 
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${newTherapist.pseudonym} registered and is now live for matching!',
+      SnackBar(
+        content: Text(
+          '${newTherapist.pseudonym} registered and is now live for matching!',
         ),
-      backgroundColor: const Color(0xFF16A34A),
-        ),
+        backgroundColor: const Color(0xFF16A34A),
+      ),
     );
+
     widget.onRegistered();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: appBar(
+      appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         title: const Text(
@@ -80,19 +82,19 @@ class TherapistRegisterScreen extends StatefulWidget {
           ),
         ),
         bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(color: const Color(0xFFE2E8F0), height: 1),
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: const Color(0xFFE2E8F0), height: 1),
         ),
       ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
           child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: 560),
             child: Form(
               key: _formKey,
               child: Column(
-                crossAxisAlignment:  CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
                     'Join as a Licensed Practitioner',
@@ -103,9 +105,9 @@ class TherapistRegisterScreen extends StatefulWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text (
-                    'Create your anonymous profile so clients can match with you.',
-                    style: TextStyle( fontSize: 14, color: Color(0xFF475569)),
+                  const Text(
+                    'Create your anonymous practitioner profile so clients can match with you.',
+                    style: TextStyle(fontSize: 14, color: Color(0xFF475569)),
                   ),
                   const SizedBox(height: 24),
 
@@ -114,100 +116,98 @@ class TherapistRegisterScreen extends StatefulWidget {
                     controller: _pseudonymController,
                     decoration: _inputDecoration('e.g., TherapistMR'),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Pseudonym cannot be empty'
+                        ? 'Please enter a pseudonym'
                         : null,
                   ),
                   const SizedBox(height: 18),
-                  
+
                   _buildLabel('Primary Therapy Track'),
                   DropdownButtonFormField<String>(
                     initialValue: _selectedCategory,
                     decoration: _inputDecoration(''),
                     items: const [
                       DropdownMenuItem(
-                          value: 'cbt',
+                        value: 'cbt',
                         child: Text('CBT (Cognitive Behavioral Therapy)'),
                       ),
                       DropdownMenuItem(
-                          value: 'dbt',
+                        value: 'dbt',
                         child: Text('DBT (Dialectical Behavior Therapy)'),
                       ),
                       DropdownMenuItem(
-                          value: 'mindfulness',
-                        child: Text('Mindfulness Meditation'),
+                        value: 'mindfulness',
+                        child: Text('Mindfulness Practice'),
                       ),
                     ],
                     onChanged: (val) {
-                      if(val != null )setState(() => _selectedCategory = val);
+                      if (val != null) setState(() => _selectedCategory = val);
                     },
                   ),
                   const SizedBox(height: 18),
 
-                  _buildLabel('Specialty'),
+                  _buildLabel('Focus Area / Specialty'),
                   TextFormField(
-                    controller:
-                    _specialtyController,
+                    controller: _specialtyController,
                     decoration:
                     _inputDecoration('e.g., CBT & Anxiety Management'),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                          ?'Please enter your specialty'
-                          : null,
+                        ? 'Please enter your specialty'
+                        : null,
                   ),
                   const SizedBox(height: 18),
 
                   Row(
                     children: [
                       Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildLabel('Years of Experience'),
-                              TextFormField(
-                                controller: _experienceController,
-                                  keyboardType: TextInputType.number,
-                                decoration: _inputDecoration('e.g., 8'),
-                                validator: (v) => (v == null || v.trim().isEmpty)
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildLabel('Years of Experience'),
+                            TextFormField(
+                              controller: _experienceController,
+                              keyboardType: TextInputType.number,
+                              decoration: _inputDecoration('e.g., 8'),
+                              validator: (v) => (v == null || v.trim().isEmpty)
                                   ? 'Required'
-                                    : null,
-                              ),
-                            ],
-                          ),
+                                  : null,
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildLabel('Availability'),
-                              DropdownButtonFormField<String>(
-                                initialValue: _availability,
-                                decoration: _inputDecoration(''),
-                                items: const [
-                                  DropdownMenuItem(
-                                      value: 'Available today',
-                                    child: Text('Available today'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Next Available: Tomorrow',
-                                    child: Text('Tomorrow'),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: 'Available this week ',
-                                    child: Text('This Week'),
-                                  ),
-                                ],
-                                onChanged: (val){
-                                  if(val != null) {
-                                    setState (() => _availability = val);
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildLabel('Availability'),
+                            DropdownButtonFormField<String>(
+                              initialValue: _availability,
+                              decoration: _inputDecoration(''),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'Available today',
+                                  child: Text('Available today'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Next available: Tomorrow',
+                                  child: Text('Tomorrow'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Available this week',
+                                  child: Text('This week'),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() => _availability = val);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 18),
 
                   _buildLabel('Supported Session Formats'),
@@ -233,6 +233,23 @@ class TherapistRegisterScreen extends StatefulWidget {
                         : null,
                   ),
                   const SizedBox(height: 28),
+
+                  ElevatedButton(
+                    onPressed: _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4F46E5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'Complete Therapist Registration',
+                      style:
+                      TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -242,12 +259,70 @@ class TherapistRegisterScreen extends StatefulWidget {
     );
   }
 
-  PreferredSizeWidget? appBar({required Color backgroundColor, required Color surfaceTintColor, required Text title, required PreferredSize bottom}) {}
-
-  _buildLabel(String s) {}
-
-  InputDecoration? _inputDecoration(String s) {}
-
-  _formatChip(String s, String t, IconData chat_bubble_outline) {}
-
+  Widget _buildLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Color(0xFF334155),
+        ),
+      ),
+    );
   }
+
+  InputDecoration _inputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 2),
+      ),
+    );
+  }
+
+  Widget _formatChip(String id, String label, IconData icon) {
+    final selected = _selectedSessionTypes.contains(id);
+    return FilterChip(
+      selected: selected,
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color:
+            selected ? const Color(0xFF4338CA) : const Color(0xFF475569),
+          ),
+          const SizedBox(width: 6),
+          Text(label),
+        ],
+      ),
+      selectedColor: const Color(0xFFEEF2FF),
+      checkmarkColor: const Color(0xFF4F46E5),
+      onSelected: (bool value) {
+        setState(() {
+          if (value) {
+            _selectedSessionTypes.add(id);
+          } else if (_selectedSessionTypes.length > 1) {
+            _selectedSessionTypes.remove(id);
+          }
+        });
+      },
+    );
+  }
+}
