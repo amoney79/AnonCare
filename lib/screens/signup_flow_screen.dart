@@ -160,9 +160,37 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                   borderSide:
                   const BorderSide(color: Color(0xFFCBD5E1)),
                 ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide:
+                  const BorderSide(color: Color(0xFF4F46E5), width: 2),
+                ),
               ),
             ),
-            )
+
+          const SizedBox(height: 24),
+          ElevatedButton(
+            onPressed: _isPseudonymValid ? _handleContinue : null,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF4F46E5),
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: const Color(0xFFCBD5E1),
+              disabledForegroundColor: const Color(0xFF94A3B8),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+              child: const Text(
+                'Continue',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ] else ...[
+            const Text(
+            'Pick your avatar',
+        ),
+              )
               ]
             ),
           ),
