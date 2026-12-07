@@ -220,9 +220,35 @@ return Scaffold(
               fontSize: 12,
               color: Color(0xFF16A34A),
               ),
+              ),
+              ],
+                  ),
+                  ],
+                ),
+                ],
+              ),
+                TextButton.icon(
+                onPressed: () => setState(
+              () => _showSafetyMenu = !_showSafetyMenu),
+              icon: const Icon(Icons.error_outline,
+              size: 16, color: Color(0xFFB91C1C)),
+              label: const Text(
+              'Safety',
+              style: TextStyle(
+              fontSize: 13, color: Color(0xFFB91C1C)),
+              ),
+              style: TextButton.styleFrom(
+              backgroundColor: const Color(0xFFFEF2F2),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
               )
-                  )
-              )
+              ),
+              ),
+
+
+                )
+              ),
               ],
               )
         )
