@@ -102,6 +102,57 @@ class TherapistRegisterScreen extends StatefulWidget {
                       color: Color(0xFF0F172A),
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  const Text (
+                    'Create your anonymous profile so clients can match with you.',
+                    style: TextStyle( fontSize: 14, color: Color(0xFF475569)),
+                  ),
+                  const SizedBox(height: 24),
+
+                  _buildLabel('Practitioner Pseudonym'),
+                  TextFormField(
+                    controller: _pseudonymController,
+                    decoration: _inputDecoration('e.g., TherapistMR'),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Pseudonym cannot be empty'
+                        : null,
+                  ),
+                  const SizedBox(height: 18),
+                  
+                  _buildLabel('Primary Therapy Track'),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedCategory,
+                    decoration: _inputDecoration(''),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'cbt',
+                        child: Text('CBT (Cognitive Behavioral Therapy)'),
+                      ),
+                      DropdownMenuItem(
+                          value: 'dbt',
+                        child: Text('DBT (Dialectical Behavior Therapy)'),
+                      ),
+                      DropdownMenuItem(
+                          value: 'mindfulness',
+                        child: Text('Mindfulness Meditation'),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      if(val != null )setState(() => _selectedCategory = val);
+                    },
+                  ),
+                  const SizedBox(height: 18),
+
+                  _buildLabel('Specialty'),
+                  TextFormField(
+                    controller:
+                    _specialtyController,
+                    decoration:
+                    _inputDecoration('e.g., CBT & Anxiety Management'),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                          ?'Please enter your specialty'
+                          : null,
+                  )
                 ],
               ),
             ),
@@ -112,5 +163,9 @@ class TherapistRegisterScreen extends StatefulWidget {
   }
 
   PreferredSizeWidget? appBar({required Color backgroundColor, required Color surfaceTintColor, required Text title, required PreferredSize bottom}) {}
+
+  _buildLabel(String s) {}
+
+  InputDecoration? _inputDecoration(String s) {}
 
   }
