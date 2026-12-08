@@ -7,6 +7,8 @@ class AppStateRepository  extends ChangeNotifier {
   final List<SelfGuidedProgram> _programs = [];
   final Map<String, List<ChatMessage>> _sessionThreads = {};
 
+  //
+
   int _sessionsCompleted = 0;
   int _streakDays = 0;
   int _savedResourcesCount =  0;
@@ -106,7 +108,7 @@ void recordCompletedSession() {
   notifyListeners();
 }
 
-  void rejectTherapist(String id, String s) {}
+
 }
 
 
