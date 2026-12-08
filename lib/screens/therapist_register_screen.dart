@@ -123,6 +123,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
 
                   _buildLabel('Primary Therapy Track'),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _selectedCategory,
                     decoration: _inputDecoration(''),
                     items: const [
@@ -181,6 +182,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                           children: [
                             _buildLabel('Availability'),
                             DropdownButtonFormField<String>(
+                              isExpanded: true,
                               initialValue: _availability,
                               decoration: _inputDecoration(''),
                               items: const [

@@ -46,17 +46,15 @@ void rateTherapist(String therapistId, double newRating) {
 }
 
 //--Peer Groups--
-void createPeerGroup(String groupId) {
-final index = _peerGroups.indexWhere((g) => g.id == groupId);
-if(index == -1) return;
-_peerGroups[index].copyWith(members: _peerGroups[index].members + 1);
-notifyListeners();
+void createPeerGroup(PeerGroup group) {
+  _peerGroups.insert(0, group);
+  notifyListeners();
 }
 
 void joinPeerGroup(String groupId) {
   final index = _peerGroups.indexWhere((g) => g.id == groupId);
   if(index == -1) return;
-  _peerGroups[index].copyWith(members: _peerGroups[index].members + 1);
+  _peerGroups[index] = _peerGroups[index].copyWith(members: _peerGroups[index].members + 1);
   notifyListeners();
 }
 
@@ -107,6 +105,8 @@ void recordCompletedSession() {
   if(_streakDays == 0 ) _streakDays = 1;
   notifyListeners();
 }
+
+  void rejectTherapist(String id, String s) {}
 }
 
 

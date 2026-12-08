@@ -6,7 +6,7 @@ import 'screens/signup_flow_screen.dart';
 import 'screens/therapist_register_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/therapy_matching_screen.dart';
-import 'screens/session_workspace_screen.dart';
+import 'screens/session_workplace_screen.dart';
 
 void main() {
   runApp(const TherapyApp());

@@ -130,41 +130,48 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            onPressed: widget.onBack,
-                            icon: const Icon(Icons.arrow_back,
-                                color: Color(0xFF475569)),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isPeerSupport
-                                    ? 'Peer Support Circles'
-                                    : 'Find Your Therapist',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0F172A),
-                                ),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: widget.onBack,
+                              icon: const Icon(Icons.arrow_back,
+                                  color: Color(0xFF475569)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    isPeerSupport
+                                        ? 'Peer Support Circles'
+                                        : 'Find Your Therapist',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF0F172A),
+                                    ),
+                                  ),
+                                  Text(
+                                    isPeerSupport
+                                        ? 'Join or create an anonymous community circle'
+                                        : 'Match with registered licensed professionals',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                isPeerSupport
-                                    ? 'Join or create an anonymous community circle'
-                                    : 'Match with registered licensed professionals',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF475569),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
-                      if (isPeerSupport)
+                      if (isPeerSupport) ...[
+                        const SizedBox(width: 8),
                         ElevatedButton.icon(
                           onPressed: _showCreatePeerGroupDialog,
                           icon: const Icon(Icons.add, size: 18),
@@ -177,6 +184,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                             ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -622,6 +630,8 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                 ),
                 child: Text(
                   'Start Session with ${therapist.pseudonym}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),

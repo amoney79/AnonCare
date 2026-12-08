@@ -99,52 +99,63 @@ class DashboardScreen extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFE0E7FF),
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  getAvatarEmoji(userProfile.avatar),
-                                  style: const TextStyle(fontSize: 24),
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Welcome back, ${userProfile.pseudonym}',
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF0F172A),
-                                    ),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFE0E7FF),
+                                    shape: BoxShape.circle,
                                   ),
-                                  const SizedBox(height: 2),
-                                  const Row(
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    getAvatarEmoji(userProfile.avatar),
+                                    style: const TextStyle(fontSize: 24),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Icon(Icons.shield_outlined,
-                                          size: 13, color: Color(0xFF64748B)),
-                                      SizedBox(width: 4),
                                       Text(
-                                        'Protected & Anonymous',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: Color(0xFF64748B),
+                                        'Welcome back, ${userProfile.pseudonym}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF0F172A),
                                         ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      const Row(
+                                        children: [
+                                          Icon(Icons.shield_outlined,
+                                              size: 13, color: Color(0xFF64748B)),
+                                          SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              'Protected & Anonymous',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Color(0xFF64748B),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           TextButton.icon(
                             onPressed: () => Navigator.pushNamed(
                                 context, '/therapist-register'),
@@ -369,14 +380,18 @@ class DashboardScreen extends StatelessWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Self-Guided Programs',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0F172A),
+                                const Expanded(
+                                  child: Text(
+                                    'Self-Guided Programs',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF0F172A),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 ElevatedButton.icon(
                                   onPressed: () =>
                                       _showCreateProgramDialog(context),
@@ -394,7 +409,7 @@ class DashboardScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 16),
 
-                            if (repository.allPrograms.isEmpty)
+                            if (repository.allSelfGuidedPrograms.isEmpty)
                               Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(24),
@@ -429,7 +444,7 @@ class DashboardScreen extends StatelessWidget {
                               LayoutBuilder(
                                 builder: (context, constraints) {
                                   final isWide = constraints.maxWidth > 700;
-                                  final cards = repository.allPrograms
+                                  final cards = repository.allSelfGuidedPrograms
                                       .map(_buildProgramCard)
                                       .toList();
                                   if (isWide) {

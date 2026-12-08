@@ -190,49 +190,60 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              IconButton(
-                                onPressed: _finishAndExit,
-                                icon: const Icon(Icons.arrow_back,
-                                    color: Color(0xFF475569)),
-                              ),
-                              const SizedBox(width: 6),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    headerTitle,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  Row(
+                          Expanded(
+                            child: Row(
+                              children: [
+                                IconButton(
+                                  onPressed: _finishAndExit,
+                                  icon: const Icon(Icons.arrow_back,
+                                      color: Color(0xFF475569)),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFF16A34A),
-                                          shape: BoxShape.circle,
+                                      Text(
+                                        headerTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF0F172A),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'Encrypted • ${widget.sessionFormat.toUpperCase()}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF16A34A),
-                                        ),
+                                      Row(
+                                        children: [
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFF16A34A),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              'Encrypted • ${widget.sessionFormat.toUpperCase()}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF16A34A),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           TextButton.icon(
                             onPressed: () => setState(
                                     () => _showSafetyMenu = !_showSafetyMenu),
@@ -409,21 +420,22 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                   child: Column(
                     children: [
                       // Interactive Sender Switcher
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           const Text(
                             'Replying as:',
                             style: TextStyle(
                                 fontSize: 12, color: Color(0xFF64748B)),
                           ),
-                          const SizedBox(width: 8),
                           ChoiceChip(
                             label: Text(widget.userProfile.pseudonym),
                             selected: !_sendAsCounterpart,
                             onSelected: (_) =>
                                 setState(() => _sendAsCounterpart = false),
                           ),
-                          const SizedBox(width: 6),
                           ChoiceChip(
                             label: Text(_counterpartName),
                             selected: _sendAsCounterpart,

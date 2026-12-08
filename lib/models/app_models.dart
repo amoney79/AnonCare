@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 class UserProfile {
   final String pseudonym;
   final String avatar;
+  final List<String> therapyTypes;
 
   UserProfile ({
     required this.pseudonym,
     required this.avatar,
+    this.therapyTypes = const [],
   });
 }
 class AvatarOption {
@@ -133,6 +135,8 @@ class Therapist {
     required this.sessionTypes,
     required this.bio,
 });
+
+  get legalName => null;
 
   Therapist copyWith({
     double? rating,
