@@ -76,7 +76,7 @@ class SupabaseService {
       }
       await Supabase.initialize(
         url: url.trim(),
-        anonKey: anonKey.trim(),
+        publishableKey: anonKey.trim(),
         debug: kDebugMode,
       );
       _isInitialized = true;

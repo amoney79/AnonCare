@@ -235,7 +235,7 @@ class _CreateProgramScreenState extends State<CreateProgramScreen> {
 
                         _buildLabel('Therapy Track Category'),
                         DropdownButtonFormField<String>(
-                          value: _selectedCategory,
+                          initialValue: _selectedCategory,
                           decoration: _inputDecoration(''),
                           items: const [
                             DropdownMenuItem(value: 'cbt', child: Text('CBT')),
@@ -318,7 +318,7 @@ class _CreateProgramScreenState extends State<CreateProgramScreen> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          '${_totalModulesCount >= 6 ? '✓ Minimum 6' : 'Need 6+'}',
+                          _totalModulesCount >= 6 ? '✓ Minimum 6' : 'Need 6+',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,

@@ -68,10 +68,10 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     } catch (_) {}
 
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.image);
-      if (result != null && result.files.single.path != null) {
+      final result = await FilePicker.pickFiles(type: FileType.image);
+      if (result.isNotEmpty && result.first.path != null) {
         setState(() {
-          _passportPhotoController.text = result.files.single.path!;
+          _passportPhotoController.text = result.first.path!;
         });
       }
     } catch (e) {
