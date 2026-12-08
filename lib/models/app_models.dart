@@ -138,6 +138,10 @@ class Therapist {
 
   get legalName => null;
 
+  get passportPhotoRef => null;
+
+  get licenceNumber => null;
+
   Therapist copyWith({
     double? rating,
     int? reviews,

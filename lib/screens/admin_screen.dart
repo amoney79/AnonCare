@@ -70,7 +70,48 @@ with SingleTickerProviderStateMixin {
           ],
         ),
     );
-
+void _showPassportPreview(Therapist therapist) {
+  final isUrl = therapist.passportPhotoRef.startsWith('http');
+  showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Passport Phoo - ${therapist.legalName}'),
+        content: Column(
+          mainAxisSize:  MainAxisSize.min,
+          children: [
+            Container(
+              width: 220,
+              height: 240,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: isUrl
+                  ? Image.network(
+                therapist.passportPhotoRef,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _passportPlaceholder(
+                  therapist.passportPhotoRef,
+                ),
+              )
+                  : _passportPlaceholder(therapist.passportPhotoRef),
+            ),
+            const SizedBox(height: 16),
+            Text(
+'License: ${therapist.licenceNumber}',
+style: const TextStyle(
+fontSize: 13,
+fontWeight: FontWeight.w600,
+color: Color(0xFF224155),
+),
+)
+          ],
+        ),
+      )
+  );
+}
 
   }
 
@@ -81,4 +122,9 @@ with SingleTickerProviderStateMixin {
     // TODO: implement build
     throw UnimplementedError();
   }
+
+  _passportPlaceholder(passportPhotoRef) {
+  }
 }
+
+
