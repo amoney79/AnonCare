@@ -7,7 +7,7 @@ class SessionWorkspaceScreen extends StatefulWidget {
   final String therapyType;
   final Therapist? therapist;
   final PeerGroup? peerGroup;
-  final String sessionFormat;
+  final String sessionFormat; // 'chat', 'audio', 'video'
   final AppStateRepository repository;
   final VoidCallback onEndSession;
 
@@ -26,14 +26,17 @@ class SessionWorkspaceScreen extends StatefulWidget {
   State<SessionWorkspaceScreen> createState() => _SessionWorkspaceScreenState();
 }
 
-class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
+class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
   bool _showSafetyMenu = false;
   bool _isMuted = false;
   bool _isVideoOff = false;
-  bool _sendAsCounterpart = false; // Allows interactive two-way testing
+  bool _sendAsCounterpart = false;
+
+  late AnimationController _waveController;
 
   String get _roomId =>
       widget.therapist?.id ?? widget.peerGroup?.id ?? widget.therapyType;
@@ -44,7 +47,17 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
           'Support Member';
 
   @override
+  void initState() {
+    super.initState();
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+  }
+
+  @override
   void dispose() {
+    _waveController.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -162,6 +175,8 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isVideo = widget.sessionFormat == 'video';
+    final isAudio = widget.sessionFormat == 'audio';
     final headerTitle = widget.therapist != null
         ? 'Session with ${widget.therapist!.pseudonym}'
         : widget.peerGroup?.name ?? 'Peer Support Session';
@@ -304,7 +319,10 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                   ),
                 ),
 
-                // Audio/Video Controls Bar
+                // Video / Audio Live Canvas (When in Video or Audio session mode)
+                if (isVideo || isAudio) _buildMediaStreamCanvas(isVideo, isAudio),
+
+                // Media Control Bar
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: const BoxDecoration(
@@ -345,7 +363,7 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                   ),
                 ),
 
-                // Messages List
+                // Live Chat Messages List
                 Expanded(
                   child: ListView(
                     controller: _scrollController,
@@ -381,14 +399,14 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                       ),
                       if (messages.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 48),
+                          padding: const EdgeInsets.symmetric(vertical: 36),
                           child: Column(
                             children: [
                               const Icon(Icons.lock_outline,
                                   size: 36, color: Color(0xFF94A3B8)),
                               const SizedBox(height: 12),
                               Text(
-                                'Session started with $_counterpartName',
+                                'Session active with $_counterpartName',
                                 style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w500,
@@ -397,7 +415,7 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                               ),
                               const SizedBox(height: 4),
                               const Text(
-                                'Send the first message below to begin your conversation.',
+                                'Send a message below to converse in real-time.',
                                 style: TextStyle(
                                     fontSize: 13, color: Color(0xFF94A3B8)),
                               ),
@@ -410,7 +428,7 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                   ),
                 ),
 
-                // Message Input Bar + Role Switcher
+                // Message Input Bar + Interactive Role Switcher
                 Container(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                   decoration: const BoxDecoration(
@@ -419,7 +437,6 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
                   ),
                   child: Column(
                     children: [
-                      // Interactive Sender Switcher
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: 8,
@@ -510,6 +527,103 @@ class _SessionWorkspaceScreenState extends State<SessionWorkspaceScreen> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildMediaStreamCanvas(bool isVideo, bool isAudio) {
+    return Container(
+      width: double.infinity,
+      height: isVideo ? 200 : 110,
+      color: const Color(0xFF0F172A),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (isVideo && !_isVideoOff)
+          // Video Canvas Stream View
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF1E1B4B), Color(0xFF312E81)],
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.videocam, size: 48, color: Colors.white70),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Live Encrypted Video Stream — $_counterpartName',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+          // Audio Voice Soundwave Canvas
+            AnimatedBuilder(
+              animation: _waveController,
+              builder: (context, _) {
+                final scale = _waveController.value;
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _isMuted
+                          ? 'Microphone Muted'
+                          : 'Live Voice Stream Active',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 16),
+                    if (!_isMuted)
+                      Row(
+                        children: List.generate(5, (index) {
+                          final height = 12.0 + (index % 3 == 0 ? 24 * scale : 16 * (1 - scale));
+                          return Container(
+                            width: 5,
+                            height: height,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF22C55E),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          );
+                        }),
+                      ),
+                  ],
+                );
+              },
+            ),
+
+          // User PIP thumbnail for Video Mode
+          if (isVideo && !_isVideoOff)
+            Positioned(
+              bottom: 12,
+              right: 12,
+              child: Container(
+                width: 76,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.white24),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  getAvatarEmoji(widget.userProfile.avatar),
+                  style: const TextStyle(fontSize: 30),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

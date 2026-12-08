@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 class WelcomeScreen extends StatelessWidget {
   final VoidCallback onGetStarted;
   final VoidCallback onRegisterTherapist;
+  final VoidCallback? onOpenAdmin;
 
   const WelcomeScreen({
     super.key,
     required this.onGetStarted,
     required this.onRegisterTherapist,
+    this.onOpenAdmin,
   });
 
   @override
@@ -141,6 +143,27 @@ class WelcomeScreen extends StatelessWidget {
                                   fontSize: 16, fontWeight: FontWeight.w600),
                             ),
                           ),
+                          if (onOpenAdmin != null)
+                            OutlinedButton.icon(
+                              onPressed: onOpenAdmin,
+                              icon: const Icon(Icons.admin_panel_settings_outlined,
+                                  size: 18),
+                              label: const Text(
+                                'Admin Console',
+                                style: TextStyle(
+                                    fontSize: 16, fontWeight: FontWeight.w600),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF4F46E5),
+                                side: const BorderSide(color: Color(0xFFC7D2FE)),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 18),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ],

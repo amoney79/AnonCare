@@ -12,6 +12,22 @@ class UserProfile {
   });
 }
 
+class AdminProfile {
+  final String realName;
+  final String email;
+  final String adminRole;
+  final DateTime loggedInAt;
+
+  AdminProfile({
+    required this.realName,
+    required this.email,
+    this.adminRole = 'Security & Compliance Admin',
+    required this.loggedInAt,
+  });
+
+  String get pseudonym => 'Admin ($realName)';
+}
+
 class AvatarOption {
   final String id;
   final String emoji;
@@ -32,7 +48,7 @@ const List<AvatarOption> kAvatarOptions = [
   AvatarOption(id: 'panda', emoji: '🐼', bgColor: Color(0xFFF1F5F9)),
   AvatarOption(id: 'koala', emoji: '🐨', bgColor: Color(0xFFF3F4F6)),
   AvatarOption(id: 'rabbit', emoji: '🐰', bgColor: Color(0xFFFCE7F3)),
-  AvatarOption(id: 'owl', emoji: '🦉', bgColor: Color(0xFFE0E7FF)),
+  AvatarOption(id: 'penguin', emoji: '🐧', bgColor: Color(0xFFE0E7FF)),
 ];
 
 String getAvatarEmoji(String id) {
@@ -115,17 +131,17 @@ const List<TherapyOption> kTherapyOptions = [
 
 class Therapist {
   final String id;
-  // Private KYC Fields (Visible ONLY to Admin, hidden from clients)
   final String legalName;
+  final String email;
   final String licenseNumber;
-  final String passportPhotoRef;
+  final String passportPhotoRef; // URL, file path, or base64 photo
   final bool govtVerified;
   final VerificationStatus verificationStatus;
   final String? rejectionReason;
 
-  // Public Anonymous Profile (Visible to Clients once approved)
+  // Public Anonymous Profile
   final String pseudonym;
-  final String therapyCategory; // 'cbt', 'dbt', 'mindfulness'
+  final String therapyCategory;
   final String specialty;
   final String experience;
   final double rating;
@@ -137,6 +153,7 @@ class Therapist {
   const Therapist({
     required this.id,
     required this.legalName,
+    this.email = '',
     required this.licenseNumber,
     required this.passportPhotoRef,
     this.govtVerified = false,
@@ -163,6 +180,7 @@ class Therapist {
     return Therapist(
       id: id,
       legalName: legalName,
+      email: email,
       licenseNumber: licenseNumber,
       passportPhotoRef: passportPhotoRef,
       govtVerified: govtVerified ?? this.govtVerified,
@@ -210,28 +228,79 @@ class PeerGroup {
   }
 }
 
+class ProgramModuleItem {
+  final int stepIndex; // 1 to totalModules
+  final String title;
+  final String content;
+  final String reflectionPrompt;
+  final bool isCompleted;
+
+  const ProgramModuleItem({
+    required this.stepIndex,
+    required this.title,
+    required this.content,
+    this.reflectionPrompt = '',
+    this.isCompleted = false,
+  });
+
+  ProgramModuleItem copyWith({
+    String? title,
+    String? content,
+    String? reflectionPrompt,
+    bool? isCompleted,
+  }) {
+    return ProgramModuleItem(
+      stepIndex: stepIndex,
+      title: title ?? this.title,
+      content: content ?? this.content,
+      reflectionPrompt: reflectionPrompt ?? this.reflectionPrompt,
+      isCompleted: isCompleted ?? this.isCompleted,
+    );
+  }
+}
+
 class SelfGuidedProgram {
   final String id;
   final String title;
-  final int totalModules;
+  final String description;
+  final String authorPseudonym;
+  final String therapyCategory;
+  final int totalModules; // Minimum 6
   final int completedModules;
+  final List<ProgramModuleItem> modules;
+  final DateTime createdAt;
 
   const SelfGuidedProgram({
     required this.id,
     required this.title,
+    this.description = '',
+    this.authorPseudonym = 'Licensed Specialist',
+    this.therapyCategory = 'cbt',
     required this.totalModules,
     this.completedModules = 0,
+    this.modules = const [],
+    required this.createdAt,
   });
 
   double get progress =>
       totalModules == 0 ? 0.0 : (completedModules / totalModules).clamp(0.0, 1.0);
 
-  SelfGuidedProgram copyWith({int? completedModules}) {
+  bool get isDone => completedModules >= totalModules;
+
+  SelfGuidedProgram copyWith({
+    int? completedModules,
+    List<ProgramModuleItem>? modules,
+  }) {
     return SelfGuidedProgram(
       id: id,
       title: title,
+      description: description,
+      authorPseudonym: authorPseudonym,
+      therapyCategory: therapyCategory,
       totalModules: totalModules,
       completedModules: completedModules ?? this.completedModules,
+      modules: modules ?? this.modules,
+      createdAt: createdAt,
     );
   }
 }

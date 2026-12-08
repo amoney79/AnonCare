@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
 import '../services/app_state_repository.dart';
+import '../services/supabase_service.dart';
 
 class AdminScreen extends StatefulWidget {
   final AppStateRepository repository;
@@ -17,7 +19,10 @@ class AdminScreen extends StatefulWidget {
 class _AdminScreenState extends State<AdminScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  String _statusFilter = 'all'; // 'all', 'pending', 'approved', 'rejected'
+  String _statusFilter = 'all';
+
+  final _supabaseUrlController = TextEditingController();
+  final _supabaseKeyController = TextEditingController();
 
   @override
   void initState() {
@@ -28,7 +33,87 @@ class _AdminScreenState extends State<AdminScreen>
   @override
   void dispose() {
     _tabController.dispose();
+    _supabaseUrlController.dispose();
+    _supabaseKeyController.dispose();
     super.dispose();
+  }
+
+  void _showSupabaseConfigDialog() {
+    _supabaseUrlController.text = SupabaseService.instance.currentUrl ?? '';
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.cloud_sync_outlined, color: Color(0xFF4F46E5)),
+            SizedBox(width: 8),
+            Text('Connect Supabase Database'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Enter your Supabase Project URL and Anon API key to sync therapists, programs, and live chats to your cloud backend.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _supabaseUrlController,
+                decoration: const InputDecoration(
+                  labelText: 'Supabase Project URL',
+                  hintText: 'https://xxxx.supabase.co',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _supabaseKeyController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Supabase Anon Key',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final ok = await SupabaseService.instance.initialize(
+                url: _supabaseUrlController.text,
+                anonKey: _supabaseKeyController.text,
+              );
+              if (context.mounted) {
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(ok
+                        ? 'Supabase backend connected successfully!'
+                        : 'Failed to connect to Supabase. Check credentials.'),
+                    backgroundColor:
+                    ok ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                  ),
+                );
+                setState(() {});
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF4F46E5),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Connect & Sync'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showRejectDialog(Therapist therapist) {
@@ -75,7 +160,10 @@ class _AdminScreenState extends State<AdminScreen>
   }
 
   void _showPassportPreview(Therapist therapist) {
-    final isUrl = therapist.passportPhotoRef.startsWith('http');
+    final photoRef = therapist.passportPhotoRef.trim();
+    final isUrl = photoRef.startsWith('http');
+    final isFile = photoRef.isNotEmpty && File(photoRef).existsSync();
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -84,23 +172,24 @@ class _AdminScreenState extends State<AdminScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 220,
-              height: 240,
+              width: 240,
+              height: 260,
               decoration: BoxDecoration(
                 color: const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFCBD5E1)),
               ),
               clipBehavior: Clip.antiAlias,
-              child: isUrl
+              child: isFile
+                  ? Image.file(File(photoRef), fit: BoxFit.cover)
+                  : isUrl
                   ? Image.network(
-                therapist.passportPhotoRef,
+                photoRef,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _passportPlaceholder(
-                  therapist.passportPhotoRef,
-                ),
+                errorBuilder: (_, __, ___) =>
+                    _passportPlaceholder(photoRef),
               )
-                  : _passportPlaceholder(therapist.passportPhotoRef),
+                  : _passportPlaceholder(photoRef),
             ),
             const SizedBox(height: 12),
             Text(
@@ -132,7 +221,7 @@ class _AdminScreenState extends State<AdminScreen>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
-            fileName,
+            fileName.isEmpty ? 'No image attached' : fileName,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
           ),
@@ -143,25 +232,46 @@ class _AdminScreenState extends State<AdminScreen>
 
   @override
   Widget build(BuildContext context) {
+    final admin = widget.repository.currentAdmin;
+    final adminTitle = admin != null ? admin.pseudonym : 'Admin Console';
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.admin_panel_settings_outlined,
+            const Icon(Icons.admin_panel_settings_outlined,
                 color: Color(0xFF4F46E5), size: 22),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Text(
-              'Admin Console',
-              style: TextStyle(
-                fontSize: 18,
+              adminTitle,
+              style: const TextStyle(
+                fontSize: 17,
                 fontWeight: FontWeight.w600,
                 color: Color(0xFF0F172A),
               ),
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Configure Supabase Database',
+            onPressed: _showSupabaseConfigDialog,
+            icon: const Icon(Icons.cloud_sync_outlined,
+                color: Color(0xFF4F46E5)),
+          ),
+          if (admin != null)
+            IconButton(
+              tooltip: 'Sign Out Admin',
+              onPressed: () {
+                widget.repository.logoutAdmin();
+                Navigator.pop(context);
+              },
+              icon: const Icon(Icons.logout, color: Color(0xFF64748B)),
+            ),
+          const SizedBox(width: 6),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: const Color(0xFF4F46E5),
@@ -174,7 +284,7 @@ class _AdminScreenState extends State<AdminScreen>
             ),
             Tab(
               icon: Icon(Icons.security_outlined, size: 18),
-              text: 'App Access Controls',
+              text: 'Access & Database Sync',
             ),
           ],
         ),
@@ -296,7 +406,7 @@ class _AdminScreenState extends State<AdminScreen>
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        'Therapists who submit their Name, License Number, and Passport Photo will appear here for verification.',
+                        'Therapists who submit their Legal Name, Email, License Number, and Passport Photo will appear here for verification.',
                         textAlign: TextAlign.center,
                         style:
                         TextStyle(fontSize: 13, color: Color(0xFF64748B)),
@@ -340,6 +450,9 @@ class _AdminScreenState extends State<AdminScreen>
       VerificationStatus.rejected => 'REJECTED',
     };
 
+    final photoRef = t.passportPhotoRef.trim();
+    final hasRealPhoto = photoRef.isNotEmpty && File(photoRef).existsSync();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.all(20),
@@ -351,7 +464,6 @@ class _AdminScreenState extends State<AdminScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Header: Legal Name + Status Badge
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -370,7 +482,7 @@ class _AdminScreenState extends State<AdminScreen>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Public Pseudonym: ${t.pseudonym} • Track: ${t.therapyCategory.toUpperCase()}',
+                      'Email: ${t.email.isEmpty ? 'N/A' : t.email} • Pseudonym: ${t.pseudonym} • Track: ${t.therapyCategory.toUpperCase()}',
                       style: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF475569),
@@ -399,7 +511,7 @@ class _AdminScreenState extends State<AdminScreen>
           ),
           const SizedBox(height: 16),
 
-          // KYC Details Box: Name, License Number, Passport Photo
+          // KYC Details Box: Name, Email, License Number, Passport Photo Preview
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -411,6 +523,9 @@ class _AdminScreenState extends State<AdminScreen>
               children: [
                 _kycRow(Icons.person_outline, 'Legal Name', t.legalName),
                 const Divider(height: 18, color: Color(0xFFE2E8F0)),
+                _kycRow(Icons.email_outlined, 'Official Email',
+                    t.email.isEmpty ? 'Not provided' : t.email),
+                const Divider(height: 18, color: Color(0xFFE2E8F0)),
                 _kycRow(
                     Icons.badge_outlined, 'License Number', t.licenseNumber),
                 const Divider(height: 18, color: Color(0xFFE2E8F0)),
@@ -420,9 +535,24 @@ class _AdminScreenState extends State<AdminScreen>
                     Expanded(
                       child: Row(
                         children: [
-                          const Icon(Icons.photo_camera_front_outlined,
-                              size: 18, color: Color(0xFF475569)),
-                          const SizedBox(width: 8),
+                          if (hasRealPhoto)
+                            Container(
+                              width: 42,
+                              height: 42,
+                              margin: const EdgeInsets.only(right: 10),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                    color: const Color(0xFFCBD5E1)),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Image.file(File(photoRef),
+                                  fit: BoxFit.cover),
+                            )
+                          else
+                            const Icon(Icons.photo_camera_front_outlined,
+                                size: 20, color: Color(0xFF475569)),
+                          const SizedBox(width: 6),
                           const Text(
                             'Passport Photo:',
                             style: TextStyle(
@@ -593,6 +723,7 @@ class _AdminScreenState extends State<AdminScreen>
 
   Widget _buildAccessControlTab() {
     final repo = widget.repository;
+    final isSupabaseLive = SupabaseService.instance.isInitialized;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -602,10 +733,74 @@ class _AdminScreenState extends State<AdminScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Supabase Backend Card
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: isSupabaseLive
+                      ? const Color(0xFFF0FDF4)
+                      : const Color(0xFFEEF2FF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSupabaseLive
+                        ? const Color(0xFFBBF7D0)
+                        : const Color(0xFFC7D2FE),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      isSupabaseLive
+                          ? Icons.cloud_done
+                          : Icons.cloud_off_outlined,
+                      color: isSupabaseLive
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFF4F46E5),
+                      size: 28,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSupabaseLive
+                                ? 'Supabase Backend Connected & Live'
+                                : 'Supabase Backend Standby (Local Mode Active)',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isSupabaseLive
+                                ? 'Syncing therapists, programs, and chat messages live to PostgreSQL.'
+                                : 'App operates seamlessly locally. Tap settings to configure cloud Supabase.',
+                            style: const TextStyle(
+                                fontSize: 13, color: Color(0xFF475569)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ElevatedButton(
+                      onPressed: _showSupabaseConfigDialog,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF4F46E5),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Settings'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
               const Text(
-                'Platform Access & Gatekeeping',
+                'Platform Access & Gatekeeping Controls',
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 18,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF0F172A),
                 ),
@@ -615,7 +810,7 @@ class _AdminScreenState extends State<AdminScreen>
                 'Control who can onboard, submit credentials, or create community spaces in real time.',
                 style: TextStyle(fontSize: 14, color: Color(0xFF475569)),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
               _accessSwitchCard(
                 title: 'Allow Anonymous Client Signups',

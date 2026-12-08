@@ -29,7 +29,6 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
         UserProfile(
           pseudonym: _pseudonymController.text.trim(),
           avatar: _selectedAvatar,
-          therapyTypes: [],
         ),
       );
     }

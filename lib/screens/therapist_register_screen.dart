@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import '../models/app_models.dart';
 import '../services/app_state_repository.dart';
 
@@ -19,6 +22,14 @@ class TherapistRegisterScreen extends StatefulWidget {
 
 class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  // Confidential KYC Controllers
+  final _legalNameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _licenseNumberController = TextEditingController();
+  final _passportPhotoController = TextEditingController();
+
+  // Public Anonymous Profile Controllers
   final _pseudonymController = TextEditingController();
   final _specialtyController = TextEditingController();
   final _experienceController = TextEditingController();
@@ -30,6 +41,10 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
 
   @override
   void dispose() {
+    _legalNameController.dispose();
+    _emailController.dispose();
+    _licenseNumberController.dispose();
+    _passportPhotoController.dispose();
     _pseudonymController.dispose();
     _specialtyController.dispose();
     _experienceController.dispose();
@@ -37,13 +52,57 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPassportPhoto() async {
+    try {
+      final picker = ImagePicker();
+      final XFile? photo = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (photo != null) {
+        setState(() {
+          _passportPhotoController.text = photo.path;
+        });
+        return;
+      }
+    } catch (_) {}
+
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.image);
+      if (result != null && result.files.single.path != null) {
+        setState(() {
+          _passportPhotoController.text = result.files.single.path!;
+        });
+      }
+    } catch (e) {
+      debugPrint('Photo picker error: $e');
+    }
+  }
+
   void _submit() {
+    if (!widget.repository.allowTherapistApplications) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Therapist applications are currently paused by the administrator.'),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+
     if (!_formKey.currentState!.validate() || _selectedSessionTypes.isEmpty) {
       return;
     }
 
     final newTherapist = Therapist(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: 'therapist_${DateTime.now().millisecondsSinceEpoch}',
+      legalName: _legalNameController.text.trim(),
+      email: _emailController.text.trim(),
+      licenseNumber: _licenseNumberController.text.trim(),
+      passportPhotoRef: _passportPhotoController.text.trim(),
+      govtVerified: false,
+      verificationStatus: VerificationStatus.pending,
       pseudonym: _pseudonymController.text.trim(),
       therapyCategory: _selectedCategory,
       specialty: _specialtyController.text.trim(),
@@ -58,9 +117,9 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${newTherapist.pseudonym} registered and is now live for matching!',
+          'Application submitted for ${newTherapist.pseudonym}. Pending government & admin approval.',
         ),
-        backgroundColor: const Color(0xFF16A34A),
+        backgroundColor: const Color(0xFF4F46E5),
       ),
     );
 
@@ -69,12 +128,15 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final photoPath = _passportPhotoController.text.trim();
+    final hasLocalPhoto = photoPath.isNotEmpty && File(photoPath).existsSync();
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         title: const Text(
-          'Therapist Registration',
+          'Therapist Credentialing & Signup',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -90,36 +152,177 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: 600),
             child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Confidential KYC Section
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF2FF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFC7D2FE)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.verified_user_outlined,
+                                color: Color(0xFF4F46E5), size: 22),
+                            SizedBox(width: 8),
+                            Text(
+                              'Confidential Identity & License KYC',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF312E81),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Visible only to platform administrators for manual government registry verification. Never shown to clients.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF4338CA),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        _buildLabel('Full Legal Name'),
+                        TextFormField(
+                          controller: _legalNameController,
+                          decoration:
+                          _inputDecoration('e.g., Dr. Morgan Rivers'),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Legal name is required for verification'
+                              : null,
+                        ),
+                        const SizedBox(height: 14),
+
+                        _buildLabel('Official Email Address'),
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration:
+                          _inputDecoration('e.g., morgan.rivers@hospital.org'),
+                          validator: (v) => (v == null ||
+                              !v.contains('@') ||
+                              v.trim().isEmpty)
+                              ? 'Official email is required'
+                              : null,
+                        ),
+                        const SizedBox(height: 14),
+
+                        _buildLabel('Practitioner License Number'),
+                        TextFormField(
+                          controller: _licenseNumberController,
+                          decoration: _inputDecoration('e.g., PSY-KE-2026-8491'),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'License number is required'
+                              : null,
+                        ),
+                        const SizedBox(height: 14),
+
+                        _buildLabel('Attach Passport Photo / Government ID'),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _passportPhotoController,
+                                decoration: _inputDecoration(
+                                    'Selected photo path or URL'),
+                                validator: (v) =>
+                                (v == null || v.trim().isEmpty)
+                                    ? 'Passport photo is required'
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            ElevatedButton.icon(
+                              onPressed: _pickPassportPhoto,
+                              icon: const Icon(Icons.photo_library, size: 18),
+                              label: const Text('Pick Image'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF4F46E5),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 15),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: const BorderSide(
+                                      color: Color(0xFFC7D2FE)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        if (hasLocalPhoto) ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: const Color(0xFF4F46E5)),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Image.file(
+                                  File(photoPath),
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text(
+                                'Photo attached successfully!',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF16A34A),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
                   const Text(
-                    'Join as a Licensed Practitioner',
+                    'Public Anonymous Practitioner Profile',
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: 17,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFF0F172A),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   const Text(
-                    'Create your anonymous practitioner profile so clients can match with you.',
-                    style: TextStyle(fontSize: 14, color: Color(0xFF475569)),
+                    'This anonymous profile becomes visible to clients once approved by an admin.',
+                    style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
-                  _buildLabel('Practitioner Pseudonym'),
+                  _buildLabel('Public Pseudonym'),
                   TextFormField(
                     controller: _pseudonymController,
                     decoration: _inputDecoration('e.g., TherapistMR'),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Please enter a pseudonym'
+                        ? 'Please enter a public pseudonym'
                         : null,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
                   _buildLabel('Primary Therapy Track'),
                   DropdownButtonFormField<String>(
@@ -144,7 +347,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                       if (val != null) setState(() => _selectedCategory = val);
                     },
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
                   _buildLabel('Focus Area / Specialty'),
                   TextFormField(
@@ -155,7 +358,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                         ? 'Please enter your specialty'
                         : null,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
                   Row(
                     children: [
@@ -210,7 +413,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
                   _buildLabel('Supported Session Formats'),
                   Wrap(
@@ -221,7 +424,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                       _formatChip('video', 'Video', Icons.videocam_outlined),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
                   _buildLabel('Short Bio'),
                   TextFormField(
@@ -247,7 +450,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                       ),
                     ),
                     child: const Text(
-                      'Complete Therapist Registration',
+                      'Submit Credentials for Verification',
                       style:
                       TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                     ),
@@ -267,7 +470,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
       child: Text(
         text,
         style: const TextStyle(
-          fontSize: 14,
+          fontSize: 13.5,
           fontWeight: FontWeight.w500,
           color: Color(0xFF334155),
         ),

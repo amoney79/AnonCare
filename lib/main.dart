@@ -4,6 +4,8 @@ import 'services/app_state_repository.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/signup_flow_screen.dart';
 import 'screens/therapist_register_screen.dart';
+import 'screens/admin_screen.dart';
+import 'screens/admin_login_dialog.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/therapy_matching_screen.dart';
 import 'screens/session_workplace_screen.dart';
@@ -28,10 +30,33 @@ class _TherapyAppState extends State<TherapyApp> {
     super.dispose();
   }
 
+  void _handleClientEntry(BuildContext context) {
+    if (_appState.maintenanceMode) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Platform is currently in maintenance lockdown by Moderators.'),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
+    if (!_appState.allowNewUserSignups) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('New client signups are currently paused by Moderators.'),
+          backgroundColor: Color(0xFFD97706),
+        ),
+      );
+      return;
+    }
+    Navigator.pushNamed(context, '/signup');
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Therapy App',
+      title: 'AnonCare - Anonymous Therapy Platform',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -48,9 +73,20 @@ class _TherapyAppState extends State<TherapyApp> {
           case '/':
             return MaterialPageRoute(
               builder: (context) => WelcomeScreen(
-                onGetStarted: () => Navigator.pushNamed(context, '/signup'),
+                onGetStarted: () => _handleClientEntry(context),
                 onRegisterTherapist: () =>
                     Navigator.pushNamed(context, '/therapist-register'),
+                onOpenAdmin: () {
+                  if (_appState.isAdminLoggedIn) {
+                    Navigator.pushNamed(context, '/admin');
+                  } else {
+                    showAdminLoginDialog(
+                      context,
+                      _appState,
+                      () => Navigator.pushNamed(context, '/admin'),
+                    );
+                  }
+                },
               ),
             );
 
@@ -74,6 +110,11 @@ class _TherapyAppState extends State<TherapyApp> {
                 repository: _appState,
                 onRegistered: () => Navigator.pop(context),
               ),
+            );
+
+          case '/admin':
+            return MaterialPageRoute(
+              builder: (context) => AdminScreen(repository: _appState),
             );
 
           case '/dashboard':

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
 import '../services/app_state_repository.dart';
+import 'admin_login_dialog.dart';
+import 'create_program_screen.dart';
+import 'program_detail_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   final UserProfile userProfile;
@@ -14,65 +17,41 @@ class DashboardScreen extends StatelessWidget {
     required this.onSelectTherapy,
   });
 
-  void _showCreateProgramDialog(BuildContext context) {
-    final titleController = TextEditingController();
-    final modulesController = TextEditingController(text: '6');
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Create Self-Guided Program'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Program Goal / Title',
-                hintText: 'e.g., Daily Mindfulness Reset',
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: modulesController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Number of Modules',
-                hintText: 'e.g., 6',
-              ),
-            ),
-          ],
+  void _openCreateProgram(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreateProgramScreen(
+          repository: repository,
+          authorPseudonym: userProfile.pseudonym,
+          onCreated: () => Navigator.pop(context),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final title = titleController.text.trim();
-              final modules = int.tryParse(modulesController.text.trim()) ?? 6;
-              if (title.isEmpty || modules <= 0) return;
-
-              repository.createProgram(
-                SelfGuidedProgram(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  title: title,
-                  totalModules: modules,
-                ),
-              );
-              Navigator.pop(ctx);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Create'),
-          ),
-        ],
       ),
     );
+  }
+
+  void _openProgramDetail(BuildContext context, SelfGuidedProgram program) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProgramDetailScreen(
+          program: program,
+          repository: repository,
+        ),
+      ),
+    );
+  }
+
+  void _handleAdminAction(BuildContext context) {
+    if (repository.isAdminLoggedIn) {
+      Navigator.pushNamed(context, '/admin');
+    } else {
+      showAdminLoginDialog(
+        context,
+        repository,
+            () => Navigator.pushNamed(context, '/admin'),
+      );
+    }
   }
 
   @override
@@ -82,12 +61,14 @@ class DashboardScreen extends StatelessWidget {
         child: ListenableBuilder(
           listenable: repository,
           builder: (context, _) {
+            final admin = repository.currentAdmin;
+
             return Column(
               children: [
-                // Header
+                // Top Navigation Bar
                 Container(
                   padding:
-                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                   decoration: const BoxDecoration(
                     color: Colors.white,
                     border:
@@ -103,8 +84,8 @@ class DashboardScreen extends StatelessWidget {
                             child: Row(
                               children: [
                                 Container(
-                                  width: 48,
-                                  height: 48,
+                                  width: 46,
+                                  height: 46,
                                   decoration: const BoxDecoration(
                                     color: Color(0xFFE0E7FF),
                                     shape: BoxShape.circle,
@@ -155,13 +136,45 @@ class DashboardScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          TextButton.icon(
-                            onPressed: () => Navigator.pushNamed(
-                                context, '/therapist-register'),
-                            icon: const Icon(Icons.person_add_alt_1_outlined,
-                                size: 18),
-                            label: const Text('Register Therapist'),
+                          const SizedBox(width: 10),
+
+                          // Top Action Bar: Register as Therapist + Admin Button
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () => Navigator.pushNamed(
+                                    context, '/therapist-register'),
+                                icon: const Icon(Icons.person_add_alt_1_outlined,
+                                    size: 18),
+                                label: const Text('Register Therapist'),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFF4F46E5),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => _handleAdminAction(context),
+                                icon: const Icon(
+                                    Icons.admin_panel_settings_outlined,
+                                    size: 18),
+                                label: Text(
+                                  admin != null
+                                      ? admin.pseudonym
+                                      : 'Admin Console',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF4F46E5),
+                                  side: const BorderSide(
+                                      color: Color(0xFFC7D2FE)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -228,7 +241,7 @@ class DashboardScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 32),
 
-                            // Find Support
+                            // Find Support Grid
                             const Text(
                               'Find Support',
                               style: TextStyle(
@@ -376,7 +389,7 @@ class DashboardScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 32),
 
-                            // Self-Guided Programs (User-Created)
+                            // Self-Guided Programs Section
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -393,13 +406,14 @@ class DashboardScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 8),
                                 ElevatedButton.icon(
-                                  onPressed: () =>
-                                      _showCreateProgramDialog(context),
+                                  onPressed: () => _openCreateProgram(context),
                                   icon: const Icon(Icons.add, size: 18),
-                                  label: const Text('New Program'),
+                                  label: const Text('Create Program (Min 6 Steps)'),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: const Color(0xFF4F46E5),
                                     foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 12),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -431,7 +445,7 @@ class DashboardScreen extends StatelessWidget {
                                     ),
                                     SizedBox(height: 4),
                                     Text(
-                                      'Tap "New Program" to build a custom self-guided wellness track and log module progress.',
+                                      'Tap "Create Program" to build a 6+ module self-guided wellness track with therapeutic exercises.',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                           fontSize: 13,
@@ -445,7 +459,7 @@ class DashboardScreen extends StatelessWidget {
                                 builder: (context, constraints) {
                                   final isWide = constraints.maxWidth > 700;
                                   final cards = repository.allSelfGuidedPrograms
-                                      .map(_buildProgramCard)
+                                      .map((p) => _buildProgramCard(context, p))
                                       .toList();
                                   if (isWide) {
                                     return Wrap(
@@ -474,7 +488,7 @@ class DashboardScreen extends StatelessWidget {
                               ),
                             const SizedBox(height: 32),
 
-                            // Privacy Reminder
+                            // Safety Reminder
                             Container(
                               padding: const EdgeInsets.all(20),
                               decoration: BoxDecoration(
@@ -567,61 +581,92 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildProgramCard(SelfGuidedProgram program) {
+  Widget _buildProgramCard(BuildContext context, SelfGuidedProgram program) {
     final isDone = program.completedModules >= program.totalModules;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            program.title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF0F172A),
+    return InkWell(
+      onTap: () => _openProgramDetail(context, program),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    program.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${program.totalModules} Steps',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF4F46E5),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${program.completedModules} / ${program.totalModules} modules completed',
-            style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
-          ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: program.progress,
-              minHeight: 8,
-              backgroundColor: const Color(0xFFE2E8F0),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                isDone ? const Color(0xFF16A34A) : const Color(0xFF4F46E5),
+            const SizedBox(height: 6),
+            Text(
+              '${program.completedModules} / ${program.totalModules} modules completed • By ${program.authorPseudonym}',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+            ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: program.progress,
+                minHeight: 8,
+                backgroundColor: const Color(0xFFE2E8F0),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isDone ? const Color(0xFF16A34A) : const Color(0xFF4F46E5),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: isDone
-                ? null
-                : () => repository.advanceProgramModule(program.id),
-            child: Text(
-              isDone ? 'Completed ✓' : 'Complete Next Module →',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: isDone
-                    ? const Color(0xFF16A34A)
-                    : const Color(0xFF4F46E5),
-              ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  isDone ? 'Completed ✓' : 'Open Program & Exercises →',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDone
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFF4F46E5),
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_ios,
+                    size: 13, color: Color(0xFF4F46E5)),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
