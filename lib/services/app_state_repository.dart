@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import '../models/app_models.dart';
-import 'supabase_service.dart';
 
 class AppStateRepository extends ChangeNotifier {
   final List<Therapist> _therapists = [];
@@ -27,12 +26,12 @@ class AppStateRepository extends ChangeNotifier {
   void _seedDefaultData() {
     // Default Approved Therapists
     _therapists.addAll([
-      Therapist(
+      const Therapist(
         id: 'therapist_cbt_1',
+        userId: 'sarah.jenkins@anoncare.org',
         legalName: 'Dr. Sarah Jenkins',
-        email: 'sarah.jenkins@anoncare.org',
         licenseNumber: 'PSY-US-2024-9102',
-        passportPhotoRef: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=400',
+        passportPhotoUrl: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=400',
         govtVerified: true,
         verificationStatus: VerificationStatus.approved,
         pseudonym: 'Dr. MindfulCBT',
@@ -45,12 +44,12 @@ class AppStateRepository extends ChangeNotifier {
         sessionTypes: ['chat', 'audio', 'video'],
         bio: 'Specializing in evidence-based Cognitive Behavioral Therapy for anxiety, trauma, and mood regulation.',
       ),
-      Therapist(
+      const Therapist(
         id: 'therapist_dbt_1',
+        userId: 'marcus.vance@anoncare.org',
         legalName: 'Dr. Marcus Vance',
-        email: 'marcus.vance@anoncare.org',
         licenseNumber: 'LCSW-CA-2023-4410',
-        passportPhotoRef: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=400',
+        passportPhotoUrl: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=400',
         govtVerified: true,
         verificationStatus: VerificationStatus.approved,
         pseudonym: 'Therapist Vance',
@@ -90,45 +89,42 @@ class AppStateRepository extends ChangeNotifier {
       SelfGuidedProgram(
         id: 'program_cbt_mastery',
         title: '6-Step CBT Anxiety & Thought Reset',
-        description: 'Comprehensive 6-module Cognitive Behavioral track designed by licensed practitioners.',
-        authorPseudonym: 'Dr. MindfulCBT',
-        therapyCategory: 'cbt',
-        totalModules: 6,
-        completedModules: 0,
-        createdAt: DateTime.now(),
-        modules: [
-          const ProgramModuleItem(
-            stepIndex: 1,
+        therapistId: 'therapist_cbt_1',
+        therapistPseudonym: 'Dr. MindfulCBT',
+        category: 'cbt',
+        steps: const [
+          ProgramStepItem(
+            stepNumber: 1,
             title: 'Module 1: Identifying Cognitive Distortions',
             content: 'Learn to recognize automatic negative thoughts (ANTs), catastrophizing, and black-and-white thinking patterns.',
             reflectionPrompt: 'Write down 2 automatic thoughts you experienced today.',
           ),
-          const ProgramModuleItem(
-            stepIndex: 2,
+          ProgramStepItem(
+            stepNumber: 2,
             title: 'Module 2: The Thought-Emotion Connection',
             content: 'Understand how thoughts trigger physical sensations and emotional responses in the body.',
             reflectionPrompt: 'Map out how a recent stressful thought affected your body.',
           ),
-          const ProgramModuleItem(
-            stepIndex: 3,
+          ProgramStepItem(
+            stepNumber: 3,
             title: 'Module 3: Evidence Testing & Fact Checking',
             content: 'Practice questioning negative predictions by analyzing real objective evidence for and against your thoughts.',
             reflectionPrompt: 'What is the actual realistic likelihood of your fear happening?',
           ),
-          const ProgramModuleItem(
-            stepIndex: 4,
+          ProgramStepItem(
+            stepNumber: 4,
             title: 'Module 4: Cognitive Reframing Techniques',
             content: 'Formulate balanced, compassionate alternative statements to replace unhelpful thoughts.',
             reflectionPrompt: 'Write a reframed version of your most frequent worry.',
           ),
-          const ProgramModuleItem(
-            stepIndex: 5,
+          ProgramStepItem(
+            stepNumber: 5,
             title: 'Module 5: Somatic & Behavioral Exposure',
             content: 'Gradually face anxiety-provoking triggers using controlled breathing and progressive muscle relaxation.',
             reflectionPrompt: 'List one small action step you can take despite feeling anxious.',
           ),
-          const ProgramModuleItem(
-            stepIndex: 6,
+          ProgramStepItem(
+            stepNumber: 6,
             title: 'Module 6: Long-term Maintenance Plan',
             content: 'Consolidate your CBT toolkit and build an action plan for relapse prevention and long-term resilience.',
             reflectionPrompt: 'Summarize your 3 top coping strategies learned in this program.',
@@ -218,7 +214,6 @@ class AppStateRepository extends ChangeNotifier {
 
   void registerTherapist(Therapist therapist) {
     _therapists.insert(0, therapist);
-    SupabaseService.instance.syncTherapist(therapist);
     notifyListeners();
   }
 
@@ -226,7 +221,6 @@ class AppStateRepository extends ChangeNotifier {
     final index = _therapists.indexWhere((t) => t.id == therapistId);
     if (index == -1) return;
     _therapists[index] = _therapists[index].copyWith(govtVerified: verified);
-    SupabaseService.instance.syncTherapist(_therapists[index]);
     notifyListeners();
   }
 
@@ -237,7 +231,6 @@ class AppStateRepository extends ChangeNotifier {
       verificationStatus: VerificationStatus.approved,
       rejectionReason: null,
     );
-    SupabaseService.instance.syncTherapist(_therapists[index]);
     notifyListeners();
   }
 
@@ -248,7 +241,6 @@ class AppStateRepository extends ChangeNotifier {
       verificationStatus: VerificationStatus.rejected,
       rejectionReason: reason,
     );
-    SupabaseService.instance.syncTherapist(_therapists[index]);
     notifyListeners();
   }
 
@@ -258,7 +250,6 @@ class AppStateRepository extends ChangeNotifier {
     _therapists[index] = _therapists[index].copyWith(
       verificationStatus: VerificationStatus.pending,
     );
-    SupabaseService.instance.syncTherapist(_therapists[index]);
     notifyListeners();
   }
 
@@ -272,14 +263,12 @@ class AppStateRepository extends ChangeNotifier {
       rating: double.parse((totalScore / newReviews).toStringAsFixed(1)),
       reviews: newReviews,
     );
-    SupabaseService.instance.syncTherapist(_therapists[index]);
     notifyListeners();
   }
 
   // --- Peer Groups ---
   void createPeerGroup(PeerGroup group) {
     _peerGroups.insert(0, group);
-    SupabaseService.instance.syncPeerGroup(group);
     notifyListeners();
   }
 
@@ -288,14 +277,12 @@ class AppStateRepository extends ChangeNotifier {
     if (index == -1) return;
     _peerGroups[index] =
         _peerGroups[index].copyWith(members: _peerGroups[index].members + 1);
-    SupabaseService.instance.syncPeerGroup(_peerGroups[index]);
     notifyListeners();
   }
 
   // --- Self-Guided Programs ---
   void createProgram(SelfGuidedProgram program) {
     _programs.insert(0, program);
-    SupabaseService.instance.syncProgram(program);
     notifyListeners();
   }
 
@@ -304,43 +291,35 @@ class AppStateRepository extends ChangeNotifier {
     if (index == -1) return;
     final current = _programs[index];
     if (current.completedModules < current.totalModules) {
-      final nextModuleCount = current.completedModules + 1;
-
-      // Update module items status if available
-      final updatedModules = List<ProgramModuleItem>.from(current.modules);
-      if (current.completedModules < updatedModules.length) {
-        updatedModules[current.completedModules] =
-            updatedModules[current.completedModules].copyWith(isCompleted: true);
+      final updatedSteps = List<ProgramStepItem>.from(current.steps);
+      if (current.completedModules < updatedSteps.length) {
+        updatedSteps[current.completedModules] =
+            updatedSteps[current.completedModules].copyWith(isCompleted: true);
       }
 
       _programs[index] = current.copyWith(
-        completedModules: nextModuleCount,
-        modules: updatedModules,
+        steps: updatedSteps,
       );
       if (_streakDays == 0) _streakDays = 1;
-      SupabaseService.instance.syncProgram(_programs[index]);
       notifyListeners();
     }
   }
 
-  void completeSpecificModule(String programId, int stepIndex) {
+  void completeSpecificModule(String programId, int stepNumber) {
     final index = _programs.indexWhere((p) => p.id == programId);
     if (index == -1) return;
     final current = _programs[index];
-    final updatedModules = List<ProgramModuleItem>.from(current.modules);
-    final modIndex = updatedModules.indexWhere((m) => m.stepIndex == stepIndex);
+    final updatedSteps = List<ProgramStepItem>.from(current.steps);
+    final modIndex = updatedSteps.indexWhere((m) => m.stepNumber == stepNumber);
 
     if (modIndex != -1) {
-      updatedModules[modIndex] = updatedModules[modIndex].copyWith(isCompleted: true);
+      updatedSteps[modIndex] = updatedSteps[modIndex].copyWith(isCompleted: true);
     }
-    final completedCount = updatedModules.where((m) => m.isCompleted).length;
 
     _programs[index] = current.copyWith(
-      completedModules: completedCount,
-      modules: updatedModules,
+      steps: updatedSteps,
     );
     if (_streakDays == 0) _streakDays = 1;
-    SupabaseService.instance.syncProgram(_programs[index]);
     notifyListeners();
   }
 
@@ -352,7 +331,6 @@ class AppStateRepository extends ChangeNotifier {
   void sendMessage(String roomId, ChatMessage message) {
     _sessionThreads.putIfAbsent(roomId, () => []);
     _sessionThreads[roomId]!.add(message);
-    SupabaseService.instance.sendChatMessage(roomId, message);
     notifyListeners();
   }
 
