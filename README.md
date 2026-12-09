@@ -12,4 +12,28 @@ AnonCare is a privacy-first, evidence-based mobile therapy application built wit
   * **Live Multi-Modal Sessions**:
       * **Real-Time Encrypted chat**: Powered by supabase Realtime postgres streams (`session_messages`).
       * **Live Voice & Video Calls**: Peer-to-peer audio and video streaming powered by `flutter_webrtc`with supabase RealTime  Broadcast SDP/ICE signaling.
-  
+  * **Therapist-Authored Self-Guided Programs**: Interactive step-by-step workbooks(minimum 6 steps per program) with live progress tracking,sessions counters, and streak metrics.
+
+### 2. Practitioner Portal & Credentials
+* **Authenticated Sign In & Registration**:  Therapist sign up with their real credentials (kept strictly confidential for administrative review) alongside an anonymous public pseudonym.
+* * **Real Device Passport Photo Upload**: Captures or selects a passport photo from the device gallery/camera via `image_picker` and uploads binary assets directly to Supabase Storage (`kyc-passports`).
+* * **6+ Step Program Builder**: Approved therapists can author and publish structured self-guided therapy programs, dynamically configuring 6 or more sequential steps with full therapeutic exercises.
+
+### 3. Admin Governance & Verification Console
+* **Identity-Masked Admin Access**: Admins authenticate using their Real Name and Email via Supabase Auth, which automatically generates and displays an **Admin Pseudonym** (e.g., `Admin_Aegis74`) across governance sessions.
+* * **Manual Government Verification Workflow**:
+* * Inspects applicant Legal Name, Practitioner License Number, and uploaded Passport Photo.
+* Requires explicit confirmation of manual verification against government licensing registries before enabling **Admin Approval**.
+* * Supports application rejection with documented feedback.
+* * **Real-Time Platform Access Controls**: Live toggles persisted to `platform_settings` to enable or pause anonymous client signups, therapist applications, peer circle creation, or activate platform maintenance lockdown.
+
+---
+
+## Tech Stack
+
+* **Frontend**: Flutter (Material 3, Dart)
+* * **Backend & Auth**: Supabase (`supabase_flutter` — Postgres, Auth, Storage, Realtime Streams & Broadcast)
+* **Real-Time Audio/Video**: WebRTC (`flutter_webrtc` with Google STUN servers)
+* * **Media Capture**: `image_picker`
+
+---
