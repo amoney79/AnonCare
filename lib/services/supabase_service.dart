@@ -1,198 +1,611 @@
+import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/app_models.dart';
 
-/// Supabase Database & Realtime Integration Service for AnonCare
-///
-/// Required Database SQL Schema for Supabase SQL Editor:
-/// ```sql
-/// CREATE TABLE IF NOT EXISTS therapists (
-///   id TEXT PRIMARY KEY,
-///   legal_name TEXT NOT NULL,
-///   email TEXT,
-///   license_number TEXT NOT NULL,
-///   passport_photo_ref TEXT,
-///   govt_verified BOOLEAN DEFAULT FALSE,
-///   verification_status TEXT DEFAULT 'pending',
-///   rejection_reason TEXT,
-///   pseudonym TEXT NOT NULL,
-///   therapy_category TEXT NOT NULL,
-///   specialty TEXT,
-///   experience TEXT,
-///   rating FLOAT DEFAULT 0.0,
-///   reviews INT DEFAULT 0,
-///   availability TEXT,
-///   session_types JSONB,
-///   bio TEXT,
-///   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-/// );
-///
-/// CREATE TABLE IF NOT EXISTS peer_groups (
-///   id TEXT PRIMARY KEY,
-///   name TEXT NOT NULL,
-///   created_by TEXT NOT NULL,
-///   members INT DEFAULT 1,
-///   next_session TEXT,
-///   description TEXT
-/// );
-///
-/// CREATE TABLE IF NOT EXISTS self_guided_programs (
-///   id TEXT PRIMARY KEY,
-///   title TEXT NOT NULL,
-///   description TEXT,
-///   author_pseudonym TEXT,
-///   therapy_category TEXT,
-///   total_modules INT NOT NULL DEFAULT 6,
-///   modules_data JSONB,
-///   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-/// );
-///
-/// CREATE TABLE IF NOT EXISTS chat_messages (
-///   id TEXT PRIMARY KEY,
-///   room_id TEXT NOT NULL,
-///   sender_name TEXT NOT NULL,
-///   is_user BOOLEAN DEFAULT TRUE,
-///   content TEXT NOT NULL,
-///   is_saved_resource BOOLEAN DEFAULT FALSE,
-///   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-/// );
-/// ```
-class SupabaseService {
-  static final SupabaseService instance = SupabaseService._internal();
+class SupabaseService extends ChangeNotifier {
+  SupabaseClient get client => Supabase.instance.client;
 
-  SupabaseService._internal();
+  AdminProfile? currentAdmin;
+  Therapist? currentTherapist;
 
-  bool _isInitialized = false;
-  String? _currentUrl;
+  // Platform Access Controls
+  bool allowNewUserSignups = true;
+  bool allowTherapistApplications = true;
+  bool allowPeerCircles = true;
+  bool maintenanceMode = false;
 
-  bool get isInitialized => _isInitialized;
-  String? get currentUrl => _currentUrl;
+  // Client Progress Stats
+  int sessionsCompleted = 0;
+  int streakDays = 0;
+  final Set<String> savedMessageIds = {};
+  final Map<String, int> programCompletedSteps = {};
 
-  /// Initialize Supabase client dynamically with URL and Anon Key
-  Future<bool> initialize({required String url, required String anonKey}) async {
+  // ==========================================
+  // PLATFORM SETTINGS
+  // ==========================================
+  Future<void> loadPlatformSettings() async {
+    debugPrint('[Supabase] Loading platform settings...');
     try {
-      if (url.trim().isEmpty || anonKey.trim().isEmpty) {
-        return false;
+      final data = await client
+          .from('platform_settings')
+          .select()
+          .eq('id', 1)
+          .maybeSingle();
+
+      if (data != null) {
+        allowNewUserSignups = data['allow_new_user_signups'] ?? true;
+        allowTherapistApplications =
+            data['allow_therapist_applications'] ?? true;
+        allowPeerCircles = data['allow_peer_circles'] ?? true;
+        maintenanceMode = data['maintenance_mode'] ?? false;
+        notifyListeners();
       }
-      await Supabase.initialize(
-        url: url.trim(),
-        publishableKey: anonKey.trim(),
-        debug: kDebugMode,
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException loadPlatformSettings] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error loadPlatformSettings] $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> updatePlatformSetting(String column, bool value) async {
+    debugPrint('[Supabase] Updating platform setting $column -> $value');
+    try {
+      await client.from('platform_settings').update({column: value}).eq('id', 1);
+      await loadPlatformSettings();
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException updatePlatformSetting] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error updatePlatformSetting] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  // ==========================================
+  // ADMIN AUTH (Real Name + Email -> Pseudonym)
+  // ==========================================
+  String _generateAdminPseudonym(String realName) {
+    const prefixes = ['Aegis', 'Sentinel', 'Cipher', 'Vanguard', 'Warden'];
+    final rand = Random(realName.hashCode ^ DateTime.now().millisecond);
+    final tag = prefixes[rand.nextInt(prefixes.length)];
+    final num = 100 + rand.nextInt(899);
+    return 'Admin_$tag$num';
+  }
+
+  Future<AdminProfile> signInOrRegisterAdmin({
+    required String realName,
+    required String email,
+    required String password,
+    required bool isRegister,
+  }) async {
+    debugPrint('[Supabase Auth] Admin Auth (isRegister: $isRegister, email: $email)');
+    try {
+      AuthResponse authRes;
+      if (isRegister) {
+        authRes = await client.auth.signUp(email: email, password: password);
+      } else {
+        authRes = await client.auth
+            .signInWithPassword(email: email, password: password);
+      }
+
+      final user = authRes.user;
+      if (user == null) {
+        throw Exception('Authentication failed. User session is null.');
+      }
+
+      final existing = await client
+          .from('admin_profiles')
+          .select()
+          .eq('id', user.id)
+          .maybeSingle();
+
+      if (existing != null) {
+        currentAdmin = AdminProfile.fromMap(existing);
+      } else {
+        final pseudonym = _generateAdminPseudonym(realName);
+        final inserted = await client
+            .from('admin_profiles')
+            .insert({
+          'id': user.id,
+          'real_name': realName,
+          'email': email,
+          'pseudonym': pseudonym,
+        })
+            .select()
+            .single();
+        currentAdmin = AdminProfile.fromMap(inserted);
+      }
+
+      notifyListeners();
+      return currentAdmin!;
+    } on AuthException catch (e, stackTrace) {
+      debugPrint('[Supabase AuthException Admin] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException Admin] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error Admin Auth] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  // ==========================================
+  // THERAPIST AUTH & REGISTRATION
+  // ==========================================
+  Future<Therapist?> signInTherapist({
+    required String email,
+    required String password,
+  }) async {
+    debugPrint('[Supabase Auth] Signing in therapist with email $email');
+    try {
+      final res = await client.auth.signInWithPassword(
+        email: email,
+        password: password,
       );
-      _isInitialized = true;
-      _currentUrl = url.trim();
-      debugPrint('[Supabase] Initialized successfully with $url');
-      return true;
-    } catch (e) {
-      debugPrint('[Supabase] Initialization error: $e');
-      _isInitialized = false;
-      return false;
-    }
-  }
+      final user = res.user;
+      if (user == null) {
+        throw Exception('Invalid login credentials.');
+      }
 
-  /// Check connection health
-  Future<bool> testConnection() async {
-    if (!_isInitialized) return false;
-    try {
-      final res = await Supabase.instance.client
+      final record = await client
           .from('therapists')
-          .select('id')
-          .limit(1);
-      return res.isNotEmpty;
-    } catch (e) {
-      debugPrint('[Supabase] Health check error: $e');
-      return false;
+          .select()
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      if (record != null) {
+        currentTherapist = Therapist.fromMap(record);
+        notifyListeners();
+        return currentTherapist;
+      }
+      return null;
+    } on AuthException catch (e, stackTrace) {
+      debugPrint('[Supabase AuthException signInTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException signInTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error signInTherapist] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
   }
 
-  // --- Therapists Sync ---
-  Future<void> syncTherapist(Therapist t) async {
-    if (!_isInitialized) return;
+  Future<String> uploadPassportPhoto(Uint8List bytes, String fileName) async {
+    debugPrint('[Supabase Storage] Uploading KYC passport photo: $fileName');
     try {
-      await Supabase.instance.client.from('therapists').upsert({
-        'id': t.id,
-        'legal_name': t.legalName,
-        'email': t.email,
-        'license_number': t.licenseNumber,
-        'passport_photo_ref': t.passportPhotoRef,
-        'govt_verified': t.govtVerified,
-        'verification_status': t.verificationStatus.name,
-        'rejection_reason': t.rejectionReason,
-        'pseudonym': t.pseudonym,
-        'therapy_category': t.therapyCategory,
-        'specialty': t.specialty,
-        'experience': t.experience,
-        'rating': t.rating,
-        'reviews': t.reviews,
-        'availability': t.availability,
-        'session_types': t.sessionTypes,
-        'bio': t.bio,
-      });
-    } catch (e) {
-      debugPrint('[Supabase] syncTherapist error: $e');
+      final ext = fileName.contains('.') ? fileName.split('.').last : 'jpg';
+      final path = 'passports/${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+      await client.storage.from('kyc-passports').uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(contentType: 'image/$ext', upsert: true),
+      );
+
+      // Return private storage path for secure signed URL generation
+      return path;
+    } on StorageException catch (e, stackTrace) {
+      debugPrint('[Supabase StorageException uploadPassportPhoto] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error uploadPassportPhoto] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
   }
 
-  // --- Peer Groups Sync ---
-  Future<void> syncPeerGroup(PeerGroup group) async {
-    if (!_isInitialized) return;
+  Future<String> getPassportSignedUrl(String path) async {
+    if (path.isEmpty) return '';
+    if (path.startsWith('http')) return path; // Legacy external URL
     try {
-      await Supabase.instance.client.from('peer_groups').upsert({
-        'id': group.id,
-        'name': group.name,
-        'created_by': group.createdBy,
-        'members': group.members,
-        'next_session': group.nextSession,
-        'description': group.description,
-      });
+      return await client.storage
+          .from('kyc-passports')
+          .createSignedUrl(path, 3600);
     } catch (e) {
-      debugPrint('[Supabase] syncPeerGroup error: $e');
+      debugPrint('[Supabase Storage Signed URL Error] $e');
+      return path;
     }
   }
 
-  // --- Programs Sync ---
-  Future<void> syncProgram(SelfGuidedProgram program) async {
-    if (!_isInitialized) return;
+  Future<Therapist> registerTherapistApplication({
+    required String email,
+    required String password,
+    required String legalName,
+    required String licenseNumber,
+    required Uint8List passportBytes,
+    required String passportFileName,
+    required String pseudonym,
+    required String therapyCategory,
+    required String specialty,
+    required String experience,
+    required String availability,
+    required List<String> sessionTypes,
+    required String bio,
+  }) async {
+    debugPrint('[Supabase] Registering therapist application for $email');
     try {
-      final modulesJson = program.modules
-          .map((m) => {
-        'step_index': m.stepIndex,
-        'title': m.title,
-        'content': m.content,
-        'reflection_prompt': m.reflectionPrompt,
-        'is_completed': m.isCompleted,
+      // 1. Authenticate / Sign Up User
+      User? user = client.auth.currentUser;
+      if (user == null) {
+        final authRes =
+        await client.auth.signUp(email: email, password: password);
+        user = authRes.user;
+      }
+
+      if (user == null) {
+        throw Exception('User registration failed.');
+      }
+
+      // 2. Upload Passport Photo to Storage
+      final photoPath =
+      await uploadPassportPhoto(passportBytes, passportFileName);
+
+      // 3. Insert Therapist Record into Database
+      final inserted = await client
+          .from('therapists')
+          .insert({
+        'user_id': user.id,
+        'legal_name': legalName,
+        'license_number': licenseNumber,
+        'passport_photo_url': photoPath,
+        'govt_verified': false,
+        'verification_status': 'pending',
+        'pseudonym': pseudonym,
+        'therapy_category': therapyCategory,
+        'specialty': specialty,
+        'experience': experience,
+        'availability': availability,
+        'session_types': sessionTypes,
+        'bio': bio,
       })
-          .toList();
+          .select()
+          .single();
 
-      await Supabase.instance.client.from('self_guided_programs').upsert({
-        'id': program.id,
-        'title': program.title,
-        'description': program.description,
-        'author_pseudonym': program.authorPseudonym,
-        'therapy_category': program.therapyCategory,
-        'total_modules': program.totalModules,
-        'modules_data': modulesJson,
-      });
-    } catch (e) {
-      debugPrint('[Supabase] syncProgram error: $e');
+      currentTherapist = Therapist.fromMap(inserted);
+      notifyListeners();
+      return currentTherapist!;
+    } on AuthException catch (e, stackTrace) {
+      debugPrint('[Supabase AuthException registerTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } on StorageException catch (e, stackTrace) {
+      debugPrint('[Supabase StorageException registerTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException registerTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error registerTherapist] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
   }
 
-  // --- Live Chat Sync ---
-  Future<void> sendChatMessage(String roomId, ChatMessage message) async {
-    if (!_isInitialized) return;
+  // ==========================================
+  // ADMIN VERIFICATION ACTIONS
+  // ==========================================
+  Stream<List<Therapist>> streamAllTherapists() {
+    debugPrint('[Supabase Stream] Streaming all therapists for admin review...');
+    return client
+        .from('therapists')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false)
+        .map((rows) => rows.map(Therapist.fromMap).toList());
+  }
+
+  Future<void> setGovtVerified(String therapistId, bool verified) async {
+    debugPrint('[Supabase] Updating govt_verified -> $verified for therapist $therapistId');
     try {
-      await Supabase.instance.client.from('chat_messages').insert({
-        'id': message.id,
-        'room_id': roomId,
-        'sender_name': message.senderName,
-        'is_user': message.isUser,
-        'content': message.content,
-        'is_saved_resource': message.isSavedResource,
-        'created_at': message.timestamp.toIso8601String(),
-      });
-    } catch (e) {
-      debugPrint('[Supabase] sendChatMessage error: $e');
+      await client
+          .from('therapists')
+          .update({'govt_verified': verified}).eq('id', therapistId);
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException setGovtVerified] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error setGovtVerified] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
+  }
+
+  Future<void> approveTherapist(String therapistId) async {
+    debugPrint('[Supabase] Approving therapist $therapistId');
+    try {
+      await client.from('therapists').update({
+        'verification_status': 'approved',
+        'rejection_reason': null,
+      }).eq('id', therapistId);
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException approveTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error approveTherapist] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<void> rejectTherapist(String therapistId, String reason) async {
+    debugPrint('[Supabase] Rejecting therapist $therapistId with reason: $reason');
+    try {
+      await client.from('therapists').update({
+        'verification_status': 'rejected',
+        'rejection_reason': reason,
+      }).eq('id', therapistId);
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException rejectTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error rejectTherapist] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<void> resetTherapistToPending(String therapistId) async {
+    debugPrint('[Supabase] Resetting therapist $therapistId to pending');
+    try {
+      await client.from('therapists').update({
+        'verification_status': 'pending',
+      }).eq('id', therapistId);
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException resetTherapistToPending] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error resetTherapistToPending] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  // ==========================================
+  // SELF-GUIDED PROGRAMS (Therapist-Created, Min 6 Steps)
+  // ==========================================
+  Future<void> createSelfGuidedProgram({
+    required Therapist therapist,
+    required String title,
+    required String category,
+    required List<ProgramStepItem> steps,
+  }) async {
+    debugPrint('[Supabase] Creating self-guided program "$title" (${steps.length} steps)');
+    if (steps.length < 6) {
+      throw Exception('A self-guided program must contain at least 6 steps.');
+    }
+    try {
+      await client.from('self_guided_programs').insert({
+        'therapist_id': therapist.id,
+        'therapist_pseudonym': therapist.pseudonym,
+        'title': title,
+        'category': category,
+        'steps': steps.map((s) => s.toMap()).toList(),
+      });
+      notifyListeners();
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException createSelfGuidedProgram] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error createSelfGuidedProgram] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<List<SelfGuidedProgram>> fetchSelfGuidedPrograms() async {
+    debugPrint('[Supabase] Fetching self-guided programs...');
+    try {
+      final rows = await client
+          .from('self_guided_programs')
+          .select()
+          .order('created_at', ascending: false);
+      return (rows as List)
+          .map((r) => SelfGuidedProgram.fromMap(Map<String, dynamic>.from(r)))
+          .toList();
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException fetchSelfGuidedPrograms] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error fetchSelfGuidedPrograms] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  void markProgramStepCompleted(String programId, int totalSteps) {
+    final current = programCompletedSteps[programId] ?? 0;
+    if (current < totalSteps) {
+      programCompletedSteps[programId] = current + 1;
+      if (streakDays == 0) streakDays = 1;
+      notifyListeners();
+    }
+  }
+
+  // ==========================================
+  // PEER GROUPS & THERAPIST MATCHING
+  // ==========================================
+  Future<List<Therapist>> fetchApprovedTherapists(String category) async {
+    debugPrint('[Supabase] Fetching approved therapists for category: $category');
+    try {
+      final rows = await client
+          .from('therapists')
+          .select()
+          .eq('therapy_category', category)
+          .eq('verification_status', 'approved')
+          .order('created_at', ascending: false);
+      return (rows as List)
+          .map((r) => Therapist.fromMap(Map<String, dynamic>.from(r)))
+          .toList();
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException fetchApprovedTherapists] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error fetchApprovedTherapists] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<List<PeerGroup>> fetchPeerGroups() async {
+    debugPrint('[Supabase] Fetching peer groups...');
+    try {
+      final rows = await client
+          .from('peer_groups')
+          .select()
+          .order('created_at', ascending: false);
+      return (rows as List)
+          .map((r) => PeerGroup.fromMap(Map<String, dynamic>.from(r)))
+          .toList();
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException fetchPeerGroups] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error fetchPeerGroups] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<void> createPeerGroup({
+    required String name,
+    required String createdBy,
+    required String nextSession,
+    required String description,
+  }) async {
+    debugPrint('[Supabase] Creating peer group: $name');
+    try {
+      await client.from('peer_groups').insert({
+        'name': name,
+        'created_by': createdBy,
+        'members': 1,
+        'next_session': nextSession,
+        'description': description,
+      });
+      notifyListeners();
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException createPeerGroup] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error createPeerGroup] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<void> joinPeerGroup(PeerGroup group) async {
+    debugPrint('[Supabase] Joining peer group: ${group.id}');
+    try {
+      await client
+          .from('peer_groups')
+          .update({'members': group.members + 1}).eq('id', group.id);
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException joinPeerGroup] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error joinPeerGroup] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<void> rateTherapist(Therapist therapist, double newRating) async {
+    debugPrint('[Supabase] Rating therapist ${therapist.id} -> $newRating');
+    try {
+      final total = (therapist.rating * therapist.reviews) + newRating;
+      final count = therapist.reviews + 1;
+      final avg = double.parse((total / count).toStringAsFixed(1));
+
+      await client.from('therapists').update({
+        'rating': avg,
+        'reviews': count,
+      }).eq('id', therapist.id);
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException rateTherapist] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error rateTherapist] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  // ==========================================
+  // LIVE REALTIME CHAT MESSAGES
+  // ==========================================
+  Stream<List<ChatMessage>> streamRoomMessages(String roomId) {
+    debugPrint('[Supabase Stream] Streaming room messages for room: $roomId');
+    return client
+        .from('session_messages')
+        .stream(primaryKey: ['id'])
+        .eq('room_id', roomId)
+        .order('created_at', ascending: true)
+        .map((rows) => rows.map(ChatMessage.fromMap).toList());
+  }
+
+  Future<void> sendRoomMessage({
+    required String roomId,
+    required String senderName,
+    required bool isUser,
+    required String content,
+  }) async {
+    debugPrint('[Supabase] Sending room message to room $roomId from $senderName');
+    try {
+      await client.from('session_messages').insert({
+        'room_id': roomId,
+        'sender_name': senderName,
+        'is_user': isUser,
+        'content': content,
+      });
+    } on PostgrestException catch (e, stackTrace) {
+      debugPrint('[Supabase PostgrestException sendRoomMessage] ${e.message}');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    } catch (e, stackTrace) {
+      debugPrint('[Supabase Error sendRoomMessage] $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+  }
+
+  void toggleSaveResource(String messageId) {
+    if (savedMessageIds.contains(messageId)) {
+      savedMessageIds.remove(messageId);
+    } else {
+      savedMessageIds.add(messageId);
+    }
+    notifyListeners();
+  }
+
+  void recordSessionCompleted() {
+    sessionsCompleted += 1;
+    if (streakDays == 0) streakDays = 1;
+    notifyListeners();
   }
 }
