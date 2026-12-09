@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'models/app_models.dart';
-import 'services/app_state_repository.dart';
+import 'services/supabase_service.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/signup_flow_screen.dart';
+import 'screens/therapist_auth_screen.dart';
 import 'screens/therapist_register_screen.dart';
+import 'screens/therapist_portal_screen.dart';
+import 'screens/admin_auth_screen.dart';
 import 'screens/admin_screen.dart';
-import 'screens/admin_login_dialog.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/therapy_matching_screen.dart';
 import 'screens/session_workplace_screen.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await dotenv.load(fileName: '.env');
+
+
+  await Supabase.initialize(
+    url: dotenv.env['SUPABASE_URL'] !,
+    publishableKey: dotenv.env['SUPABASE_ANON_KEY'],
+  );
+
   runApp(const TherapyApp());
 }
 
@@ -22,41 +36,18 @@ class TherapyApp extends StatefulWidget {
 }
 
 class _TherapyAppState extends State<TherapyApp> {
-  final AppStateRepository _appState = AppStateRepository();
+  final SupabaseService _service = SupabaseService();
 
   @override
-  void dispose() {
-    _appState.dispose();
-    super.dispose();
-  }
-
-  void _handleClientEntry(BuildContext context) {
-    if (_appState.maintenanceMode) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Platform is currently in maintenance lockdown by Moderators.'),
-          backgroundColor: Color(0xFFDC2626),
-        ),
-      );
-      return;
-    }
-    if (!_appState.allowNewUserSignups) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('New client signups are currently paused by Moderators.'),
-          backgroundColor: Color(0xFFD97706),
-        ),
-      );
-      return;
-    }
-    Navigator.pushNamed(context, '/signup');
+  void initState() {
+    super.initState();
+    _service.loadPlatformSettings();
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AnonCare - Anonymous Therapy Platform',
+      title: 'Therapy App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -65,7 +56,6 @@ class _TherapyAppState extends State<TherapyApp> {
           surface: const Color(0xFFF8FAFC),
         ),
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        fontFamily: 'Inter',
       ),
       initialRoute: '/',
       onGenerateRoute: (settings) {
@@ -73,20 +63,33 @@ class _TherapyAppState extends State<TherapyApp> {
           case '/':
             return MaterialPageRoute(
               builder: (context) => WelcomeScreen(
-                onGetStarted: () => _handleClientEntry(context),
-                onRegisterTherapist: () =>
-                    Navigator.pushNamed(context, '/therapist-register'),
-                onOpenAdmin: () {
-                  if (_appState.isAdminLoggedIn) {
-                    Navigator.pushNamed(context, '/admin');
-                  } else {
-                    showAdminLoginDialog(
-                      context,
-                      _appState,
-                      () => Navigator.pushNamed(context, '/admin'),
+                onGetStarted: () async {
+                  await _service.loadPlatformSettings();
+                  if (!context.mounted) return;
+                  if (_service.maintenanceMode) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content:
+                        Text('Platform is currently under maintenance.'),
+                        backgroundColor: Color(0xFFDC2626),
+                      ),
                     );
+                    return;
                   }
+                  if (!_service.allowNewUserSignups) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content:
+                        Text('New client signups are currently paused.'),
+                        backgroundColor: Color(0xFFD97706),
+                      ),
+                    );
+                    return;
+                  }
+                  Navigator.pushNamed(context, '/signup');
                 },
+                onTherapistSignIn: () =>
+                    Navigator.pushNamed(context, '/therapist-signin'),
               ),
             );
 
@@ -104,17 +107,66 @@ class _TherapyAppState extends State<TherapyApp> {
               ),
             );
 
+          case '/therapist-signin':
+            return MaterialPageRoute(
+              builder: (context) => TherapistAuthScreen(
+                service: _service,
+                onSignedIn: (Therapist therapist) {
+                  Navigator.pushReplacementNamed(
+                    context,
+                    '/therapist-portal',
+                    arguments: therapist,
+                  );
+                },
+                onNavigateToRegister: () =>
+                    Navigator.pushNamed(context, '/therapist-register'),
+              ),
+            );
+
           case '/therapist-register':
             return MaterialPageRoute(
               builder: (context) => TherapistRegisterScreen(
-                repository: _appState,
-                onRegistered: () => Navigator.pop(context),
+                service: _service,
+                onRegistered: (Therapist therapist) {
+                  Navigator.pushReplacementNamed(
+                    context,
+                    '/therapist-portal',
+                    arguments: therapist,
+                  );
+                },
+              ),
+            );
+
+          case '/therapist-portal':
+            final therapist = settings.arguments as Therapist;
+            return MaterialPageRoute(
+              builder: (context) => TherapistPortalScreen(
+                therapist: therapist,
+                service: _service,
+              ),
+            );
+
+          case '/admin-signin':
+            return MaterialPageRoute(
+              builder: (context) => AdminAuthScreen(
+                service: _service,
+                onAuthenticated: (AdminProfile admin) {
+                  Navigator.pushReplacementNamed(
+                    context,
+                    '/admin',
+                    arguments: admin,
+                  );
+                },
               ),
             );
 
           case '/admin':
+            final admin = settings.arguments as AdminProfile;
             return MaterialPageRoute(
-              builder: (context) => AdminScreen(repository: _appState),
+              builder: (context) => AdminScreen(
+                adminProfile: admin,
+                service: _service,
+              ),
             );
 
           case '/dashboard':
@@ -122,7 +174,7 @@ class _TherapyAppState extends State<TherapyApp> {
             return MaterialPageRoute(
               builder: (context) => DashboardScreen(
                 userProfile: profile,
-                repository: _appState,
+                service: _service,
                 onSelectTherapy: (String therapyId) {
                   Navigator.pushNamed(
                     context,
@@ -144,7 +196,7 @@ class _TherapyAppState extends State<TherapyApp> {
               builder: (context) => TherapyMatchingScreen(
                 userProfile: profile,
                 therapyType: therapyType,
-                repository: _appState,
+                service: _service,
                 onBack: () => Navigator.pop(context),
                 onStartSession: ({
                   Therapist? therapist,
@@ -180,7 +232,7 @@ class _TherapyAppState extends State<TherapyApp> {
                 therapist: therapist,
                 peerGroup: peerGroup,
                 sessionFormat: sessionFormat,
-                repository: _appState,
+                service: _service,
                 onEndSession: () {
                   Navigator.popUntil(
                     context,
