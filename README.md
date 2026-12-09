@@ -37,3 +37,25 @@ AnonCare is a privacy-first, evidence-based mobile therapy application built wit
 * * **Media Capture**: `image_picker`
 
 ---
+
+## Project Structure
+
+```text
+lib/
+├── main.dart                              # App entry point, Supabase initialization & route management
+├── models/
+│   └── app_models.dart                    # Data models (UserProfile, AdminProfile, Therapist, SelfGuidedProgram, PeerGroup, ChatMessage)
+├── services/
+│   ├── supabase_service.dart              # Supabase Auth, Storage uploads, Postgres CRUD & Realtime streams
+│   └── webrtc_call_service.dart           # WebRTC peer connection, media tracks & Realtime Broadcast signaling
+└── screens/
+    ├── welcome_screen.dart                # Landing page with Anonymous Client Entry & Therapist Sign In
+    ├── signup_flow_screen.dart            # Pseudonym & avatar selection for clients
+    ├── dashboard_screen.dart              # Client hub, stats, therapy categories & 6+ step program viewer
+    ├── therapy_matching_screen.dart       # Approved therapist matching & peer support circle creation/joining
+    ├── session_workspace_screen.dart      # Live Realtime chat + WebRTC voice/video workspace
+    ├── therapist_auth_screen.dart         # Practitioner login screen
+    ├── therapist_register_screen.dart     # KYC registration with device passport photo upload
+    ├── therapist_portal_screen.dart       # Verification status & 6+ step self-guided program builder
+    ├── admin_auth_screen.dart             # Admin Real Name + Email login with automatic pseudonym masking
+    └── admin_screen.dart                  # Government KYC verification queue & platform access switches
