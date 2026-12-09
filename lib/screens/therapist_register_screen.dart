@@ -1,17 +1,17 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import '../models/app_models.dart';
-import '../services/app_state_repository.dart';
+import '../services/supabase_service.dart';
 
 class TherapistRegisterScreen extends StatefulWidget {
-  final AppStateRepository repository;
-  final VoidCallback onRegistered;
+  final SupabaseService service;
+  final ValueChanged<Therapist> onRegistered;
 
   const TherapistRegisterScreen({
     super.key,
-    required this.repository,
+    required this.service,
     required this.onRegistered,
   });
 
@@ -22,29 +22,32 @@ class TherapistRegisterScreen extends StatefulWidget {
 
 class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _picker = ImagePicker();
 
-  // Confidential KYC Controllers
-  final _legalNameController = TextEditingController();
   final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _legalNameController = TextEditingController();
   final _licenseNumberController = TextEditingController();
-  final _passportPhotoController = TextEditingController();
 
-  // Public Anonymous Profile Controllers
   final _pseudonymController = TextEditingController();
   final _specialtyController = TextEditingController();
   final _experienceController = TextEditingController();
   final _bioController = TextEditingController();
 
+  Uint8List? _passportBytes;
+  String? _passportFileName;
+
   String _selectedCategory = 'cbt';
   String _availability = 'Available today';
-  final Set<String> _selectedSessionTypes = {'chat'};
+  final Set<String> _selectedSessionTypes = {'chat', 'audio', 'video'};
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
-    _legalNameController.dispose();
     _emailController.dispose();
+    _passwordController.dispose();
+    _legalNameController.dispose();
     _licenseNumberController.dispose();
-    _passportPhotoController.dispose();
     _pseudonymController.dispose();
     _specialtyController.dispose();
     _experienceController.dispose();
@@ -52,16 +55,18 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPassportPhoto() async {
+  Future<void> _pickPassportImage(ImageSource source) async {
     try {
-      final picker = ImagePicker();
-      final XFile? photo = await picker.pickImage(
-        source: ImageSource.gallery,
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 1200,
         imageQuality: 85,
       );
-      if (photo != null) {
+      if (picked != null) {
+        final bytes = await picked.readAsBytes();
         setState(() {
-          _passportPhotoController.text = photo.path;
+          _passportBytes = bytes;
+          _passportFileName = picked.name;
         });
         return;
       }
@@ -69,88 +74,93 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
 
     try {
       final result = await FilePicker.pickFiles(type: FileType.image);
-      if (result.isNotEmpty && result.first.path != null) {
+      if (result.isNotEmpty) {
+        final platformFile = result.first;
+        final bytes = await platformFile.readAsBytes();
         setState(() {
-          _passportPhotoController.text = result.first.path!;
+          _passportBytes = bytes;
+          _passportFileName = platformFile.name;
         });
       }
-    } catch (e) {
-      debugPrint('Photo picker error: $e');
+    } catch (err) {
+      debugPrint('Photo picker error: $err');
     }
   }
 
-  void _submit() {
-    if (!widget.repository.allowTherapistApplications) {
+  Future<void> _submit() async {
+    if (!widget.service.allowTherapistApplications) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-              'Therapist applications are currently paused by the administrator.'),
+          content: Text('Therapist applications are currently paused by Admin.'),
           backgroundColor: Color(0xFFDC2626),
         ),
       );
       return;
     }
 
-    if (!_formKey.currentState!.validate() || _selectedSessionTypes.isEmpty) {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (_passportBytes == null || _passportFileName == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please attach your real passport photo from device.'),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
       return;
     }
 
-    final newTherapist = Therapist(
-      id: 'therapist_${DateTime.now().millisecondsSinceEpoch}',
-      legalName: _legalNameController.text.trim(),
-      email: _emailController.text.trim(),
-      licenseNumber: _licenseNumberController.text.trim(),
-      passportPhotoRef: _passportPhotoController.text.trim(),
-      govtVerified: false,
-      verificationStatus: VerificationStatus.pending,
-      pseudonym: _pseudonymController.text.trim(),
-      therapyCategory: _selectedCategory,
-      specialty: _specialtyController.text.trim(),
-      experience: '${_experienceController.text.trim()} years',
-      availability: _availability,
-      sessionTypes: _selectedSessionTypes.toList(),
-      bio: _bioController.text.trim(),
-    );
+    setState(() => _isSubmitting = true);
+    try {
+      final therapist = await widget.service.registerTherapistApplication(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        legalName: _legalNameController.text.trim(),
+        licenseNumber: _licenseNumberController.text.trim(),
+        passportBytes: _passportBytes!,
+        passportFileName: _passportFileName!,
+        pseudonym: _pseudonymController.text.trim(),
+        therapyCategory: _selectedCategory,
+        specialty: _specialtyController.text.trim(),
+        experience: '${_experienceController.text.trim()} years',
+        availability: _availability,
+        sessionTypes: _selectedSessionTypes.toList(),
+        bio: _bioController.text.trim(),
+      );
 
-    widget.repository.registerTherapist(newTherapist);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Application submitted for ${newTherapist.pseudonym}. Pending government & admin approval.',
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Passport photo & credentials uploaded to Supabase! Awaiting Admin verification.',
+          ),
+          backgroundColor: Color(0xFF16A34A),
         ),
-        backgroundColor: const Color(0xFF4F46E5),
-      ),
-    );
-
-    widget.onRegistered();
+      );
+      widget.onRegistered(therapist);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Registration error: $e'),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final photoPath = _passportPhotoController.text.trim();
-    final hasLocalPhoto = photoPath.isNotEmpty && File(photoPath).existsSync();
-
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        title: const Text(
-          'Therapist Credentialing & Signup',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF0F172A),
-          ),
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(color: const Color(0xFFE2E8F0), height: 1),
-        ),
+        title: const Text('Therapist KYC & Registration'),
       ),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: Form(
@@ -158,9 +168,34 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Account Login Credentials
+                  const Text(
+                    'Practitioner Account Credentials',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: _dec('Email Address'),
+                    validator: (v) => (v == null || !v.contains('@'))
+                        ? 'Valid email required'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    decoration: _dec('Password (min 6 chars)'),
+                    validator: (v) => (v == null || v.length < 6)
+                        ? 'Minimum 6 characters'
+                        : null,
+                  ),
+                  const SizedBox(height: 24),
+
                   // Confidential KYC Section
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: const Color(0xFFEEF2FF),
                       borderRadius: BorderRadius.circular(14),
@@ -169,278 +204,149 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
-                          children: [
-                            Icon(Icons.verified_user_outlined,
-                                color: Color(0xFF4F46E5), size: 22),
-                            SizedBox(width: 8),
-                            Text(
-                              'Confidential Identity & License KYC',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF312E81),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
                         const Text(
-                          'Visible only to platform administrators for manual government registry verification. Never shown to clients.',
+                          'Government Registry & Identity KYC',
                           style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF4338CA),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF312E81),
                           ),
                         ),
-                        const SizedBox(height: 16),
-
-                        _buildLabel('Full Legal Name'),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Reviewed exclusively by Admin against government licensing records.',
+                          style: TextStyle(
+                              fontSize: 12.5, color: Color(0xFF4338CA)),
+                        ),
+                        const SizedBox(height: 14),
                         TextFormField(
                           controller: _legalNameController,
-                          decoration:
-                          _inputDecoration('e.g., Dr. Morgan Rivers'),
-                          validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'Legal name is required for verification'
-                              : null,
+                          decoration: _dec('Full Legal Name'),
+                          validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
                         ),
-                        const SizedBox(height: 14),
-
-                        _buildLabel('Official Email Address'),
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration:
-                          _inputDecoration('e.g., morgan.rivers@hospital.org'),
-                          validator: (v) => (v == null ||
-                              !v.contains('@') ||
-                              v.trim().isEmpty)
-                              ? 'Official email is required'
-                              : null,
-                        ),
-                        const SizedBox(height: 14),
-
-                        _buildLabel('Practitioner License Number'),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _licenseNumberController,
-                          decoration: _inputDecoration('e.g., PSY-KE-2026-8491'),
-                          validator: (v) => (v == null || v.trim().isEmpty)
-                              ? 'License number is required'
-                              : null,
+                          decoration: _dec('Practitioner License Number'),
+                          validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
                         ),
-                        const SizedBox(height: 14),
-
-                        _buildLabel('Attach Passport Photo / Government ID'),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Passport Photo (Attach from Device)',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF312E81),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        if (_passportBytes != null) ...[
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.memory(
+                              _passportBytes!,
+                              height: 180,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Selected: $_passportFileName',
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFF15803D)),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: TextFormField(
-                                controller: _passportPhotoController,
-                                decoration: _inputDecoration(
-                                    'Selected photo path or URL'),
-                                validator: (v) =>
-                                (v == null || v.trim().isEmpty)
-                                    ? 'Passport photo is required'
-                                    : null,
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    _pickPassportImage(ImageSource.gallery),
+                                icon: const Icon(Icons.photo_library_outlined),
+                                label: const Text('Choose from Gallery'),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  padding:
+                                  const EdgeInsets.symmetric(vertical: 12),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 10),
-                            ElevatedButton.icon(
-                              onPressed: _pickPassportPhoto,
-                              icon: const Icon(Icons.photo_library, size: 18),
-                              label: const Text('Pick Image'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF4F46E5),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 15),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  side: const BorderSide(
-                                      color: Color(0xFFC7D2FE)),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    _pickPassportImage(ImageSource.camera),
+                                icon: const Icon(Icons.camera_alt_outlined),
+                                label: const Text('Take Photo'),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  padding:
+                                  const EdgeInsets.symmetric(vertical: 12),
                                 ),
                               ),
                             ),
                           ],
                         ),
-
-                        if (hasLocalPhoto) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Container(
-                                width: 50,
-                                height: 50,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                      color: const Color(0xFF4F46E5)),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Image.file(
-                                  File(photoPath),
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Photo attached successfully!',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF16A34A),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 24),
 
                   const Text(
-                    'Public Anonymous Practitioner Profile',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF0F172A),
-                    ),
+                    'Public Anonymous Profile',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'This anonymous profile becomes visible to clients once approved by an admin.',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildLabel('Public Pseudonym'),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _pseudonymController,
-                    decoration: _inputDecoration('e.g., TherapistMR'),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Please enter a public pseudonym'
-                        : null,
+                    decoration: _dec('Public Pseudonym (e.g., TherapistMR)'),
+                    validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
-                  const SizedBox(height: 16),
-
-                  _buildLabel('Primary Therapy Track'),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    isExpanded: true,
                     initialValue: _selectedCategory,
-                    decoration: _inputDecoration(''),
+                    decoration: _dec('Therapy Track'),
                     items: const [
+                      DropdownMenuItem(value: 'cbt', child: Text('CBT')),
+                      DropdownMenuItem(value: 'dbt', child: Text('DBT')),
                       DropdownMenuItem(
-                        value: 'cbt',
-                        child: Text('CBT (Cognitive Behavioral Therapy)'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'dbt',
-                        child: Text('DBT (Dialectical Behavior Therapy)'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'mindfulness',
-                        child: Text('Mindfulness Practice'),
-                      ),
+                          value: 'mindfulness', child: Text('Mindfulness')),
                     ],
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedCategory = val);
+                    onChanged: (v) {
+                      if (v != null) setState(() => _selectedCategory = v);
                     },
                   ),
-                  const SizedBox(height: 16),
-
-                  _buildLabel('Focus Area / Specialty'),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _specialtyController,
-                    decoration:
-                    _inputDecoration('e.g., CBT & Anxiety Management'),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Please enter your specialty'
-                        : null,
+                    decoration: _dec('Focus Area / Specialty'),
+                    validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildLabel('Years of Experience'),
-                            TextFormField(
-                              controller: _experienceController,
-                              keyboardType: TextInputType.number,
-                              decoration: _inputDecoration('e.g., 8'),
-                              validator: (v) => (v == null || v.trim().isEmpty)
-                                  ? 'Required'
-                                  : null,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildLabel('Availability'),
-                            DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              initialValue: _availability,
-                              decoration: _inputDecoration(''),
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'Available today',
-                                  child: Text('Available today'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'Next available: Tomorrow',
-                                  child: Text('Tomorrow'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'Available this week',
-                                  child: Text('This week'),
-                                ),
-                              ],
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() => _availability = val);
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _experienceController,
+                    keyboardType: TextInputType.number,
+                    decoration: _dec('Years of Experience'),
+                    validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
-                  const SizedBox(height: 16),
-
-                  _buildLabel('Supported Session Formats'),
-                  Wrap(
-                    spacing: 10,
-                    children: [
-                      _formatChip('chat', 'Chat', Icons.chat_bubble_outline),
-                      _formatChip('audio', 'Audio', Icons.mic_none),
-                      _formatChip('video', 'Video', Icons.videocam_outlined),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildLabel('Short Bio'),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _bioController,
                     maxLines: 3,
-                    decoration: _inputDecoration(
-                      'Describe your approach and areas of expertise...',
-                    ),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Please provide a short bio'
-                        : null,
+                    decoration: _dec('Short Bio'),
+                    validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
-                  const SizedBox(height: 28),
-
+                  const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: _isSubmitting ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF4F46E5),
                       foregroundColor: Colors.white,
@@ -449,10 +355,17 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Text(
-                      'Submit Credentials for Verification',
-                      style:
-                      TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                        : const Text(
+                      'Upload Passport & Submit Application',
+                      style: TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -464,70 +377,12 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     );
   }
 
-  Widget _buildLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.w500,
-          color: Color(0xFF334155),
-        ),
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration(String hint) {
+  InputDecoration _dec(String label) {
     return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+      labelText: label,
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 2),
-      ),
-    );
-  }
-
-  Widget _formatChip(String id, String label, IconData icon) {
-    final selected = _selectedSessionTypes.contains(id);
-    return FilterChip(
-      selected: selected,
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 16,
-            color:
-            selected ? const Color(0xFF4338CA) : const Color(0xFF475569),
-          ),
-          const SizedBox(width: 6),
-          Text(label),
-        ],
-      ),
-      selectedColor: const Color(0xFFEEF2FF),
-      checkmarkColor: const Color(0xFF4F46E5),
-      onSelected: (bool value) {
-        setState(() {
-          if (value) {
-            _selectedSessionTypes.add(id);
-          } else if (_selectedSessionTypes.length > 1) {
-            _selectedSessionTypes.remove(id);
-          }
-        });
-      },
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
 }
