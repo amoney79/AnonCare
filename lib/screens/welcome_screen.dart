@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 
 class WelcomeScreen extends StatelessWidget {
   final VoidCallback onGetStarted;
-  final VoidCallback onRegisterTherapist;
-  final VoidCallback? onOpenAdmin;
+  final VoidCallback onTherapistSignIn;
 
   const WelcomeScreen({
     super.key,
     required this.onGetStarted,
-    required this.onRegisterTherapist,
-    this.onOpenAdmin,
+    required this.onTherapistSignIn,
   });
 
   @override
@@ -125,8 +123,15 @@ class WelcomeScreen extends StatelessWidget {
                                   fontSize: 16, fontWeight: FontWeight.w600),
                             ),
                           ),
-                          OutlinedButton(
-                            onPressed: onRegisterTherapist,
+                          OutlinedButton.icon(
+                            onPressed: onTherapistSignIn,
+                            icon: const Icon(Icons.medical_services_outlined,
+                                size: 18),
+                            label: const Text(
+                              'Therapist Sign In',
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w600),
+                            ),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: const Color(0xFF4F46E5),
@@ -137,33 +142,7 @@ class WelcomeScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text(
-                              'Register as a Therapist',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w600),
-                            ),
                           ),
-                          if (onOpenAdmin != null)
-                            OutlinedButton.icon(
-                              onPressed: onOpenAdmin,
-                              icon: const Icon(Icons.admin_panel_settings_outlined,
-                                  size: 18),
-                              label: const Text(
-                                'Admin Console',
-                                style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w600),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF4F46E5),
-                                side: const BorderSide(color: Color(0xFFC7D2FE)),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 20, vertical: 18),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                     ],
@@ -220,7 +199,7 @@ class WelcomeScreen extends StatelessWidget {
                               iconColor: const Color(0xFF2563EB),
                               title: 'Flexible Sessions',
                               desc:
-                              'Choose from chat, audio, or video sessions that work for you',
+                              'Live chat, voice, or video sessions powered by WebRTC',
                             ),
                             _buildFeatureCard(
                               icon: Icons.shield_outlined,
@@ -228,7 +207,7 @@ class WelcomeScreen extends StatelessWidget {
                               iconColor: const Color(0xFF16A34A),
                               title: 'Safety First',
                               desc:
-                              'Active moderation and safety triage for your protection',
+                              'Government-verified therapists and active moderation',
                             ),
                           ];
 
@@ -257,45 +236,6 @@ class WelcomeScreen extends StatelessWidget {
                           );
                         },
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // How It Works
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 56),
-              color: const Color(0xFFF8FAFC),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'How It Works',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                      const SizedBox(height: 36),
-                      _buildStepRow('1', 'Sign up anonymously',
-                          'Choose a pseudonym and minimal profile'),
-                      _buildStepRow(
-                          '2',
-                          'Choose a therapy type or join a peer support circle',
-                          'CBT, DBT, Mindfulness, or Peer Support'),
-                      _buildStepRow(
-                          '3',
-                          'Book anonymous sessions or start self-guided modules',
-                          'Flexible format: chat, audio, or video'),
-                      _buildStepRow(
-                          '4',
-                          'Track progress, get resources and adjust care plan',
-                          'Monitor your journey and outcomes'),
                     ],
                   ),
                 ),
@@ -345,58 +285,6 @@ class WelcomeScreen extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildStepRow(String num, String title, String desc) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
-              color: Color(0xFF4F46E5),
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              num,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  desc,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF475569),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
