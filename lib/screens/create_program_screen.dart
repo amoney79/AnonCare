@@ -120,7 +120,7 @@ class _CreateProgramScreenState extends State<CreateProgramScreen> {
   void _submitProgram() {
     if (!_formKey.currentState!.validate()) return;
 
-    final modules = List<ProgramModuleItem>.generate(_totalModulesCount, (i) {
+    final modules = List<ProgramStepItem>.generate(_totalModulesCount, (i) {
       final title = _moduleTitleControllers[i].text.trim().isEmpty
           ? 'Step ${i + 1}: Module Title'
           : _moduleTitleControllers[i].text.trim();
@@ -129,8 +129,8 @@ class _CreateProgramScreenState extends State<CreateProgramScreen> {
           : _moduleContentControllers[i].text.trim();
       final prompt = _modulePromptControllers[i].text.trim();
 
-      return ProgramModuleItem(
-        stepIndex: i + 1,
+      return ProgramStepItem(
+        stepNumber: i + 1,
         title: title,
         content: content,
         reflectionPrompt: prompt,
@@ -139,14 +139,11 @@ class _CreateProgramScreenState extends State<CreateProgramScreen> {
 
     final newProgram = SelfGuidedProgram(
       id: 'prog_${DateTime.now().millisecondsSinceEpoch}',
+      therapistId: 'therapist_author',
+      therapistPseudonym: widget.authorPseudonym,
       title: _titleController.text.trim(),
-      description: _descriptionController.text.trim(),
-      authorPseudonym: widget.authorPseudonym,
-      therapyCategory: _selectedCategory,
-      totalModules: _totalModulesCount,
-      completedModules: 0,
-      modules: modules,
-      createdAt: DateTime.now(),
+      category: _selectedCategory,
+      steps: modules,
     );
 
     widget.repository.createProgram(newProgram);
