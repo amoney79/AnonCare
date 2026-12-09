@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
-import '../services/app_state_repository.dart';
+import '../services/supabase_service.dart';
 
 class AdminScreen extends StatefulWidget {
-  final AppStateRepository repository;
+  final AdminProfile adminProfile;
+  final SupabaseService service;
 
   const AdminScreen({
     super.key,
-    required this.repository,
+    required this.adminProfile,
+    required this.service,
   });
 
   @override
@@ -17,7 +19,7 @@ class AdminScreen extends StatefulWidget {
 class _AdminScreenState extends State<AdminScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  String _statusFilter = 'all'; // 'all', 'pending', 'approved', 'rejected'
+  String _statusFilter = 'all';
 
   @override
   void initState() {
@@ -33,7 +35,7 @@ class _AdminScreenState extends State<AdminScreen>
 
   void _showRejectDialog(Therapist therapist) {
     final reasonController = TextEditingController(
-      text: 'License number could not be matched in government registry.',
+      text: 'License number could not be verified in government registry.',
     );
 
     showDialog(
@@ -54,14 +56,12 @@ class _AdminScreenState extends State<AdminScreen>
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              widget.repository.rejectTherapist(
+            onPressed: () async {
+              await widget.service.rejectTherapist(
                 therapist.id,
-                reasonController.text.trim().isEmpty
-                    ? 'Rejected during manual review.'
-                    : reasonController.text.trim(),
+                reasonController.text.trim(),
               );
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
@@ -74,42 +74,34 @@ class _AdminScreenState extends State<AdminScreen>
     );
   }
 
-  void _showPassportPreview(Therapist therapist) {
-    final isUrl = therapist.passportPhotoRef.startsWith('http');
+  void _showPassportModal(Therapist t) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Passport Photo — ${therapist.legalName}'),
+        title: Text('Passport Photo — ${t.legalName}'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 220,
-              height: 240,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFCBD5E1)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: isUrl
-                  ? Image.network(
-                therapist.passportPhotoRef,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.network(
+                t.passportPhotoUrl,
+                height: 240,
+                width: 240,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, ___) => _passportPlaceholder(
-                  therapist.passportPhotoRef,
+                errorBuilder: (_, __, ___) => Container(
+                  height: 200,
+                  width: 220,
+                  color: const Color(0xFFF1F5F9),
+                  alignment: Alignment.center,
+                  child: const Text('Unable to load image URL'),
                 ),
-              )
-                  : _passportPlaceholder(therapist.passportPhotoRef),
+              ),
             ),
             const SizedBox(height: 12),
             Text(
-              'License: ${therapist.licenseNumber}',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
-              ),
+              'License: ${t.licenseNumber}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -123,50 +115,37 @@ class _AdminScreenState extends State<AdminScreen>
     );
   }
 
-  Widget _passportPlaceholder(String fileName) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Icon(Icons.badge_outlined, size: 54, color: Color(0xFF4F46E5)),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            fileName,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.admin_panel_settings_outlined,
-                color: Color(0xFF4F46E5), size: 22),
-            SizedBox(width: 8),
-            Text(
-              'Admin Console',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF0F172A),
-              ),
+            const Icon(Icons.admin_panel_settings_outlined,
+                color: Color(0xFF4F46E5)),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Admin Governance Console',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  'Active Pseudonym: ${widget.adminProfile.pseudonym}',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF4F46E5),
+                      fontWeight: FontWeight.w500),
+                ),
+              ],
             ),
           ],
         ),
         bottom: TabBar(
           controller: _tabController,
           labelColor: const Color(0xFF4F46E5),
-          unselectedLabelColor: const Color(0xFF64748B),
-          indicatorColor: const Color(0xFF4F46E5),
           tabs: const [
             Tab(
               icon: Icon(Icons.verified_user_outlined, size: 18),
@@ -179,166 +158,86 @@ class _AdminScreenState extends State<AdminScreen>
           ],
         ),
       ),
-      body: ListenableBuilder(
-        listenable: widget.repository,
-        builder: (context, _) {
-          return TabBarView(
-            controller: _tabController,
-            children: [
-              _buildVerificationTab(),
-              _buildAccessControlTab(),
-            ],
-          );
-        },
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildVerificationTab(),
+          _buildAccessControlsTab(),
+        ],
       ),
     );
   }
 
   Widget _buildVerificationTab() {
-    final all = widget.repository.allTherapists;
-    final pendingCount = all
-        .where((t) => t.verificationStatus == VerificationStatus.pending)
-        .length;
-    final approvedCount = all
-        .where((t) => t.verificationStatus == VerificationStatus.approved)
-        .length;
+    return StreamBuilder<List<Therapist>>(
+      stream: widget.service.streamAllTherapists(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-    final filtered = all.where((t) {
-      if (_statusFilter == 'pending') {
-        return t.verificationStatus == VerificationStatus.pending;
-      }
-      if (_statusFilter == 'approved') {
-        return t.verificationStatus == VerificationStatus.approved;
-      }
-      if (_statusFilter == 'rejected') {
-        return t.verificationStatus == VerificationStatus.rejected;
-      }
-      return true;
-    }).toList();
+        final all = snapshot.data ?? [];
+        final filtered = all.where((t) {
+          if (_statusFilter == 'pending') {
+            return t.verificationStatus == VerificationStatus.pending;
+          }
+          if (_statusFilter == 'approved') {
+            return t.verificationStatus == VerificationStatus.approved;
+          }
+          if (_statusFilter == 'rejected') {
+            return t.verificationStatus == VerificationStatus.rejected;
+          }
+          return true;
+        }).toList();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Summary Row
-              Row(
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 880),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _summaryPill(
-                      'Pending Review',
-                      '$pendingCount',
-                      const Color(0xFFD97706),
-                      const Color(0xFFFEF3C7),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _summaryPill(
-                      'Approved & Live',
-                      '$approvedCount',
-                      const Color(0xFF16A34A),
-                      const Color(0xFFDCFCE7),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _summaryPill(
-                      'Total Submissions',
-                      '${all.length}',
-                      const Color(0xFF4F46E5),
-                      const Color(0xFFE0E7FF),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Filter Chips
-              Wrap(
-                spacing: 8,
-                children: [
-                  _filterChip('all', 'All (${all.length})'),
-                  _filterChip('pending', 'Pending ($pendingCount)'),
-                  _filterChip('approved', 'Approved ($approvedCount)'),
-                  _filterChip(
-                    'rejected',
-                    'Rejected (${all.length - pendingCount - approvedCount})',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              if (filtered.isEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(36),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
+                  Wrap(
+                    spacing: 8,
                     children: [
-                      const Icon(Icons.fact_check_outlined,
-                          size: 40, color: Color(0xFF94A3B8)),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'No Therapist Applications in This View',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0F172A),
-                        ),
+                      _chip('all', 'All (${all.length})'),
+                      _chip(
+                        'pending',
+                        'Pending (${all.where((t) => t.verificationStatus == VerificationStatus.pending).length})',
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Therapists who submit their Name, License Number, and Passport Photo will appear here for verification.',
-                        textAlign: TextAlign.center,
-                        style:
-                        TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                      _chip(
+                        'approved',
+                        'Approved (${all.where((t) => t.verificationStatus == VerificationStatus.approved).length})',
                       ),
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.pushNamed(
-                            context, '/therapist-register'),
-                        icon: const Icon(Icons.person_add_alt_1_outlined,
-                            size: 18),
-                        label: const Text('Open Therapist Registration'),
+                      _chip(
+                        'rejected',
+                        'Rejected (${all.where((t) => t.verificationStatus == VerificationStatus.rejected).length})',
                       ),
                     ],
                   ),
-                )
-              else
-                ...filtered.map(_buildVerificationCard),
-            ],
+                  const SizedBox(height: 20),
+                  if (filtered.isEmpty)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Text('No therapist submissions found.'),
+                      ),
+                    )
+                  else
+                    ...filtered.map(_buildTherapistVerificationCard),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildVerificationCard(Therapist t) {
-    final statusColor = switch (t.verificationStatus) {
-      VerificationStatus.pending => const Color(0xFFD97706),
-      VerificationStatus.approved => const Color(0xFF16A34A),
-      VerificationStatus.rejected => const Color(0xFFDC2626),
-    };
-
-    final statusBg = switch (t.verificationStatus) {
-      VerificationStatus.pending => const Color(0xFFFEF3C7),
-      VerificationStatus.approved => const Color(0xFFDCFCE7),
-      VerificationStatus.rejected => const Color(0xFFFEE2E2),
-    };
-
-    final statusLabel = switch (t.verificationStatus) {
-      VerificationStatus.pending => 'PENDING APPROVAL',
-      VerificationStatus.approved => 'APPROVED & ACTIVE',
-      VerificationStatus.rejected => 'REJECTED',
-    };
+  Widget _buildTherapistVerificationCard(Therapist t) {
+    final isApproved = t.verificationStatus == VerificationStatus.approved;
+    final isRejected = t.verificationStatus == VerificationStatus.rejected;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
@@ -351,11 +250,28 @@ class _AdminScreenState extends State<AdminScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Header: Legal Name + Status Badge
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Live Passport Thumbnail
+              GestureDetector(
+                onTap: () => _showPassportModal(t),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    t.passportPhotoUrl,
+                    width: 64,
+                    height: 64,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 64,
+                      height: 64,
+                      color: const Color(0xFFE2E8F0),
+                      child: const Icon(Icons.badge_outlined),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,103 +284,39 @@ class _AdminScreenState extends State<AdminScreen>
                         color: Color(0xFF0F172A),
                       ),
                     ),
-                    const SizedBox(height: 2),
                     Text(
-                      'Public Pseudonym: ${t.pseudonym} • Track: ${t.therapyCategory.toUpperCase()}',
+                      'License: ${t.licenseNumber}',
                       style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF475569),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF4F46E5),
                       ),
+                    ),
+                    Text(
+                      'Pseudonym: ${t.pseudonym} • ${t.therapyCategory.toUpperCase()}',
+                      style: const TextStyle(
+                          fontSize: 12.5, color: Color(0xFF64748B)),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  statusLabel,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: statusColor,
-                  ),
-                ),
+              TextButton.icon(
+                onPressed: () => _showPassportModal(t),
+                icon: const Icon(Icons.zoom_in, size: 18),
+                label: const Text('Passport Photo'),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          // KYC Details Box: Name, License Number, Passport Photo
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              children: [
-                _kycRow(Icons.person_outline, 'Legal Name', t.legalName),
-                const Divider(height: 18, color: Color(0xFFE2E8F0)),
-                _kycRow(
-                    Icons.badge_outlined, 'License Number', t.licenseNumber),
-                const Divider(height: 18, color: Color(0xFFE2E8F0)),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          const Icon(Icons.photo_camera_front_outlined,
-                              size: 18, color: Color(0xFF475569)),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Passport Photo:',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              t.passportPhotoRef,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _showPassportPreview(t),
-                      icon: const Icon(Icons.visibility_outlined, size: 16),
-                      label: const Text('Inspect Photo'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 14),
 
-          // Step 1: Manual Government Verification Checkbox
-          Container(
-            decoration: BoxDecoration(
-              color: t.govtVerified
-                  ? const Color(0xFFF0FDF4)
-                  : const Color(0xFFFFFBEB),
+          // Manual Government Verification Checkbox (FIXED: shape only, no borderRadius)
+          Material(
+            color: t.govtVerified
+                ? const Color(0xFFF0FDF4)
+                : const Color(0xFFFFFBEB),
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
+              side: BorderSide(
                 color: t.govtVerified
                     ? const Color(0xFFBBF7D0)
                     : const Color(0xFFFDE68A),
@@ -473,90 +325,64 @@ class _AdminScreenState extends State<AdminScreen>
             child: CheckboxListTile(
               value: t.govtVerified,
               activeColor: const Color(0xFF16A34A),
-              onChanged: (val) {
-                widget.repository.toggleGovtVerification(t.id, val ?? false);
-              },
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onChanged: (val) =>
+                  widget.service.setGovtVerified(t.id, val ?? false),
               title: const Text(
-                'Manual Government Verification Complete',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
-                ),
+                'Manual Government Registry Verification',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 t.govtVerified
-                    ? 'License ${t.licenseNumber} confirmed against government registry.'
-                    : 'Verify license ${t.licenseNumber} & passport photo against government portal before approving.',
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+                    ? 'Verified against Government Practitioner Registry.'
+                    : 'Confirm Name (${t.legalName}), License (${t.licenseNumber}), and Passport Photo against government records.',
+                style: const TextStyle(fontSize: 12.5),
               ),
             ),
           ),
 
           if (t.rejectionReason != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
-              'Rejection Note: ${t.rejectionReason}',
+              'Rejection Reason: ${t.rejectionReason}',
               style: const TextStyle(
-                fontSize: 13,
-                color: Color(0xFFDC2626),
-                fontWeight: FontWeight.w500,
-              ),
+                  color: Color(0xFFDC2626), fontWeight: FontWeight.w500),
             ),
           ],
+          const SizedBox(height: 14),
 
-          const SizedBox(height: 16),
-
-          // Step 2: Admin Approval Actions
+          // Admin Approval Buttons
           Row(
             children: [
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: t.govtVerified &&
-                      t.verificationStatus != VerificationStatus.approved
-                      ? () => widget.repository.approveTherapist(t.id)
+                  onPressed: t.govtVerified && !isApproved
+                      ? () => widget.service.approveTherapist(t.id)
                       : null,
                   icon: const Icon(Icons.check_circle_outline, size: 18),
-                  label: Text(
-                    t.verificationStatus == VerificationStatus.approved
-                        ? 'Admin Approved'
-                        : 'Approve Therapist',
-                  ),
+                  label: Text(isApproved ? 'Approved' : 'Admin Approve'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF16A34A),
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: const Color(0xFFCBD5E1),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: t.verificationStatus == VerificationStatus.rejected
-                      ? () => widget.repository.resetTherapistToPending(t.id)
+                  onPressed: isRejected
+                      ? () => widget.service.resetTherapistToPending(t.id)
                       : () => _showRejectDialog(t),
                   icon: Icon(
-                    t.verificationStatus == VerificationStatus.rejected
-                        ? Icons.refresh
-                        : Icons.cancel_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    t.verificationStatus == VerificationStatus.rejected
-                        ? 'Re-open Review'
-                        : 'Reject Application',
-                  ),
+                      isRejected ? Icons.refresh : Icons.cancel_outlined,
+                      size: 18),
+                  label: Text(isRejected ? 'Re-open' : 'Reject'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFDC2626),
-                    side: const BorderSide(color: Color(0xFFFECACA)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
                   ),
                 ),
               ),
@@ -567,178 +393,88 @@ class _AdminScreenState extends State<AdminScreen>
     );
   }
 
-  Widget _kycRow(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: const Color(0xFF475569)),
-        const SizedBox(width: 8),
-        Text(
-          '$label:',
-          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF0F172A),
+  Widget _buildAccessControlsTab() {
+    return ListenableBuilder(
+      listenable: widget.service,
+      builder: (context, _) {
+        final s = widget.service;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 740),
+              child: Column(
+                children: [
+                  _switchTile(
+                    'Allow New Anonymous Client Signups',
+                    'Enable or pause client onboarding on the Welcome screen.',
+                    s.allowNewUserSignups,
+                        (v) => s.updatePlatformSetting('allow_new_user_signups', v),
+                  ),
+                  _switchTile(
+                    'Allow Therapist Applications',
+                    'Permit new practitioners to submit KYC credentials.',
+                    s.allowTherapistApplications,
+                        (v) => s.updatePlatformSetting(
+                        'allow_therapist_applications', v),
+                  ),
+                  _switchTile(
+                    'Allow Peer Support Circle Creation',
+                    'Allow members to create new anonymous peer rooms.',
+                    s.allowPeerCircles,
+                        (v) => s.updatePlatformSetting('allow_peer_circles', v),
+                  ),
+                  _switchTile(
+                    'Platform Maintenance Lockdown',
+                    'Restrict client access during maintenance or audits.',
+                    s.maintenanceMode,
+                        (v) => s.updatePlatformSetting('maintenance_mode', v),
+                    isDanger: true,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildAccessControlTab() {
-    final repo = widget.repository;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Platform Access & Gatekeeping',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Control who can onboard, submit credentials, or create community spaces in real time.',
-                style: TextStyle(fontSize: 14, color: Color(0xFF475569)),
-              ),
-              const SizedBox(height: 20),
-
-              _accessSwitchCard(
-                title: 'Allow Anonymous Client Signups',
-                subtitle:
-                'Enable or pause new client onboarding from the Welcome screen.',
-                value: repo.allowNewUserSignups,
-                onChanged: repo.setAllowNewUserSignups,
-                icon: Icons.person_add_outlined,
-              ),
-              _accessSwitchCard(
-                title: 'Allow Therapist Credential Applications',
-                subtitle:
-                'Permit new practitioners to submit licenses and passport photos for review.',
-                value: repo.allowTherapistApplications,
-                onChanged: repo.setAllowTherapistApplications,
-                icon: Icons.medical_services_outlined,
-              ),
-              _accessSwitchCard(
-                title: 'Allow Peer Support Circle Creation',
-                subtitle:
-                'Allow members to create new anonymous peer support rooms.',
-                value: repo.allowPeerCircles,
-                onChanged: repo.setAllowPeerCircles,
-                icon: Icons.groups_outlined,
-              ),
-              _accessSwitchCard(
-                title: 'Platform Maintenance Lockdown',
-                subtitle:
-                'Temporarily restrict client entry while performing security audits.',
-                value: repo.maintenanceMode,
-                onChanged: repo.setMaintenanceMode,
-                icon: Icons.lock_person_outlined,
-                isDanger: true,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _accessSwitchCard({
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-    required IconData icon,
-    bool isDanger = false,
-  }) {
+  // FIXED: shape only, no borderRadius
+  Widget _switchTile(
+      String title,
+      String sub,
+      bool val,
+      ValueChanged<bool> onChanged, {
+        bool isDanger = false,
+      }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDanger && value
-              ? const Color(0xFFFECACA)
-              : const Color(0xFFE2E8F0),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFFE2E8F0)),
         ),
-      ),
-      child: SwitchListTile(
-        value: value,
-        onChanged: onChanged,
-        activeThumbColor:
-        isDanger ? const Color(0xFFDC2626) : const Color(0xFF4F46E5),
-        secondary: Icon(
-          icon,
-          color: isDanger ? const Color(0xFFDC2626) : const Color(0xFF4F46E5),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF0F172A),
+        child: SwitchListTile(
+          value: val,
+          onChanged: onChanged,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          activeThumbColor:
+          isDanger ? const Color(0xFFDC2626) : const Color(0xFF4F46E5),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(sub, style: const TextStyle(fontSize: 13)),
         ),
       ),
     );
   }
 
-  Widget _summaryPill(String label, String count, Color fg, Color bg) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            count,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: fg,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: fg,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _filterChip(String id, String label) {
-    final selected = _statusFilter == id;
+  Widget _chip(String id, String label) {
     return ChoiceChip(
       label: Text(label),
-      selected: selected,
-      selectedColor: const Color(0xFFEEF2FF),
+      selected: _statusFilter == id,
       onSelected: (_) => setState(() => _statusFilter = id),
     );
   }
