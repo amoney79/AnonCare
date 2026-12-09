@@ -11,9 +11,10 @@ class SignupFlowScreen extends StatefulWidget {
 }
 
 class _SignupFlowScreenState extends State<SignupFlowScreen> {
+  bool _isExistingUser = false;
   int _step = 1;
   final TextEditingController _pseudonymController = TextEditingController();
-  String _selectedAvatar = '';
+  String _selectedAvatar = 'fox';
 
   @override
   void dispose() {
@@ -22,15 +23,29 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
   }
 
   void _handleContinue() {
-    if (_step == 1 && _pseudonymController.text.trim().isNotEmpty) {
-      setState(() => _step = 2);
-    } else if (_step == 2 && _selectedAvatar.isNotEmpty) {
+    final pseudonym = _pseudonymController.text.trim();
+    if (pseudonym.isEmpty) return;
+
+    if (_isExistingUser) {
       widget.onComplete(
         UserProfile(
-          pseudonym: _pseudonymController.text.trim(),
-          avatar: _selectedAvatar,
+          id: 'user_${pseudonym.toLowerCase()}',
+          pseudonym: pseudonym,
+          avatar: _selectedAvatar.isEmpty ? 'fox' : _selectedAvatar,
         ),
       );
+    } else {
+      if (_step == 1) {
+        setState(() => _step = 2);
+      } else if (_step == 2 && _selectedAvatar.isNotEmpty) {
+        widget.onComplete(
+          UserProfile(
+            id: 'user_${DateTime.now().millisecondsSinceEpoch}',
+            pseudonym: pseudonym,
+            avatar: _selectedAvatar,
+          ),
+        );
+      }
     }
   }
 
@@ -39,6 +54,10 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
     final isPseudonymValid = _pseudonymController.text.trim().isNotEmpty;
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        title: Text(_isExistingUser ? 'Sign In to Account' : 'Create Anonymous Account'),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -48,6 +67,39 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Mode Switcher (Sign In vs Create Account)
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Center(child: Text('Create Account')),
+                            selected: !_isExistingUser,
+                            onSelected: (_) => setState(() {
+                              _isExistingUser = false;
+                              _step = 1;
+                            }),
+                          ),
+                        ),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Center(child: Text('Sign In')),
+                            selected: _isExistingUser,
+                            onSelected: (_) => setState(() {
+                              _isExistingUser = true;
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
                   // Privacy Notice
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -76,7 +128,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                               ),
                               SizedBox(height: 4),
                               Text(
-                                'We use ephemeral user IDs and pseudonyms. Your real identity stays hidden, and all sessions are end-to-end encrypted.',
+                                'We use encrypted pseudonyms and ephemeral IDs. Your identity remains protected.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   height: 1.4,
@@ -89,51 +141,57 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
 
-                  // Progress Indicator
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: _step >= 1
-                                ? const Color(0xFF4F46E5)
-                                : const Color(0xFFE2E8F0),
-                            borderRadius: BorderRadius.circular(999),
+                  if (!_isExistingUser) ...[
+                    // Progress Indicator
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: _step >= 1
+                                  ? const Color(0xFF4F46E5)
+                                  : const Color(0xFFE2E8F0),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Container(
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: _step >= 2
-                                ? const Color(0xFF4F46E5)
-                                : const Color(0xFFE2E8F0),
-                            borderRadius: BorderRadius.circular(999),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: _step >= 2
+                                  ? const Color(0xFF4F46E5)
+                                  : const Color(0xFFE2E8F0),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                  ],
 
-                  if (_step == 1) ...[
-                    const Text(
-                      'Choose your pseudonym',
-                      style: TextStyle(
+                  if (_isExistingUser || _step == 1) ...[
+                    Text(
+                      _isExistingUser
+                          ? 'Enter your Pseudonym'
+                          : 'Choose your Pseudonym',
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF0F172A),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      "This is how you'll be identified in sessions. Pick any name you like.",
-                      style: TextStyle(fontSize: 15, color: Color(0xFF475569)),
+                    Text(
+                      _isExistingUser
+                          ? 'Enter the pseudonym associated with your previous sessions to sign in.'
+                          : 'This is how you will be identified in sessions. Pick any name you like.',
+                      style: const TextStyle(fontSize: 15, color: Color(0xFF475569)),
                     ),
                     const SizedBox(height: 24),
                     const Text(
@@ -162,16 +220,6 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                           borderSide:
                           const BorderSide(color: Color(0xFFCBD5E1)),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                          const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                              color: Color(0xFF4F46E5), width: 2),
-                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -181,15 +229,14 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                         backgroundColor: const Color(0xFF4F46E5),
                         foregroundColor: Colors.white,
                         disabledBackgroundColor: const Color(0xFFCBD5E1),
-                        disabledForegroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Continue',
-                        style: TextStyle(
+                      child: Text(
+                        _isExistingUser ? 'Sign In & Access Dashboard' : 'Continue',
+                        style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -204,7 +251,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Choose an avatar to represent you in the app.',
+                      'Choose an avatar to represent you in sessions.',
                       style: TextStyle(fontSize: 15, color: Color(0xFF475569)),
                     ),
                     const SizedBox(height: 24),
@@ -279,11 +326,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text(
-                              'Back',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w500),
-                            ),
+                            child: const Text('Back'),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -296,17 +339,12 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                               backgroundColor: const Color(0xFF4F46E5),
                               foregroundColor: Colors.white,
                               disabledBackgroundColor: const Color(0xFFCBD5E1),
-                              disabledForegroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: const Text(
-                              'Complete Signup',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w600),
-                            ),
+                            child: const Text('Complete Signup'),
                           ),
                         ),
                       ],
