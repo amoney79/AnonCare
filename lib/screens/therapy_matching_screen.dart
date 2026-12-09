@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/app_models.dart';
-import '../services/app_state_repository.dart';
+import '../services/supabase_service.dart';
 
 typedef StartSessionCallback = void Function({
 Therapist? therapist,
@@ -11,7 +11,7 @@ String sessionFormat,
 class TherapyMatchingScreen extends StatefulWidget {
   final UserProfile userProfile;
   final String therapyType;
-  final AppStateRepository repository;
+  final SupabaseService service;
   final StartSessionCallback onStartSession;
   final VoidCallback onBack;
 
@@ -19,7 +19,7 @@ class TherapyMatchingScreen extends StatefulWidget {
     super.key,
     required this.userProfile,
     required this.therapyType,
-    required this.repository,
+    required this.service,
     required this.onStartSession,
     required this.onBack,
   });
@@ -32,7 +32,32 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
   String? _selectedTherapistId;
   String _selectedSessionType = 'chat';
 
+  late Future<List<Therapist>> _therapistsFuture;
+  late Future<List<PeerGroup>> _peerGroupsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  void _loadData() {
+    _therapistsFuture =
+        widget.service.fetchApprovedTherapists(widget.therapyType);
+    _peerGroupsFuture = widget.service.fetchPeerGroups();
+  }
+
   void _showCreatePeerGroupDialog() {
+    if (!widget.service.allowPeerCircles) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Creating new peer circles is currently paused by Admin.'),
+          backgroundColor: Color(0xFFD97706),
+        ),
+      );
+      return;
+    }
+
     final nameController = TextEditingController();
     final scheduleController =
     TextEditingController(text: 'Today at 7:00 PM');
@@ -80,23 +105,21 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               if (nameController.text.trim().isEmpty) return;
-              widget.repository.createPeerGroup(
-                PeerGroup(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  name: nameController.text.trim(),
-                  createdBy: widget.userProfile.pseudonym,
-                  members: 1,
-                  nextSession: scheduleController.text.trim().isEmpty
-                      ? 'Open Now'
-                      : scheduleController.text.trim(),
-                  description: descController.text.trim().isEmpty
-                      ? 'Peer-led anonymous support circle.'
-                      : descController.text.trim(),
-                ),
+              await widget.service.createPeerGroup(
+                name: nameController.text.trim(),
+                createdBy: widget.userProfile.pseudonym,
+                nextSession: scheduleController.text.trim().isEmpty
+                    ? 'Open Now'
+                    : scheduleController.text.trim(),
+                description: descController.text.trim().isEmpty
+                    ? 'Peer-led anonymous support circle.'
+                    : descController.text.trim(),
               );
+              if (!ctx.mounted) return;
               Navigator.pop(ctx);
+              setState(_loadData);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4F46E5),
@@ -130,61 +153,63 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            IconButton(
-                              onPressed: widget.onBack,
-                              icon: const Icon(Icons.arrow_back,
-                                  color: Color(0xFF475569)),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    isPeerSupport
-                                        ? 'Peer Support Circles'
-                                        : 'Find Your Therapist',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  Text(
-                                    isPeerSupport
-                                        ? 'Join or create an anonymous community circle'
-                                        : 'Match with registered licensed professionals',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF475569),
-                                    ),
-                                  ),
-                                ],
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: widget.onBack,
+                            icon: const Icon(Icons.arrow_back,
+                                color: Color(0xFF475569)),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isPeerSupport
+                                    ? 'Peer Support Circles'
+                                    : 'Find Your Therapist',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              Text(
+                                isPeerSupport
+                                    ? 'Join or create an anonymous community circle'
+                                    : 'Match with government-verified licensed professionals',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF475569),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          IconButton(
+                            onPressed: () => setState(_loadData),
+                            icon: const Icon(Icons.refresh,
+                                color: Color(0xFF475569)),
+                            tooltip: 'Refresh',
+                          ),
+                          if (isPeerSupport)
+                            ElevatedButton.icon(
+                              onPressed: _showCreatePeerGroupDialog,
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('New Circle'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF4F46E5),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
                             ),
-                          ],
-                        ),
+                        ],
                       ),
-                      if (isPeerSupport) ...[
-                        const SizedBox(width: 8),
-                        ElevatedButton.icon(
-                          onPressed: _showCreatePeerGroupDialog,
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('New Circle'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4F46E5),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -193,87 +218,108 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
 
             // Body
             Expanded(
-              child: ListenableBuilder(
-                listenable: widget.repository,
-                builder: (context, _) {
-                  final registeredTherapists = widget.repository
-                      .getTherapistsByCategory(widget.therapyType);
-                  final peerGroups = widget.repository.allPeerGroups;
+              child: SingleChildScrollView(
+                padding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 850),
+                    child: Column(
+                      children: [
+                        if (isPeerSupport)
+                          FutureBuilder<List<PeerGroup>>(
+                            future: _peerGroupsFuture,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(32),
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              final groups = snapshot.data ?? [];
+                              if (groups.isEmpty) {
+                                return _buildEmptyPeerGroupsCard();
+                              }
+                              return Column(
+                                children:
+                                groups.map(_buildPeerGroupCard).toList(),
+                              );
+                            },
+                          )
+                        else
+                          FutureBuilder<List<Therapist>>(
+                            future: _therapistsFuture,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(32),
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              final therapists = snapshot.data ?? [];
+                              if (therapists.isEmpty) {
+                                return _buildEmptyTherapistsCard(context);
+                              }
+                              return Column(
+                                children: therapists
+                                    .map(_buildTherapistCard)
+                                    .toList(),
+                              );
+                            },
+                          ),
 
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 28),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 850),
-                        child: Column(
-                          children: [
-                            if (isPeerSupport) ...[
-                              if (peerGroups.isEmpty)
-                                _buildEmptyPeerGroupsCard()
-                              else
-                                ...peerGroups.map(_buildPeerGroupCard),
-                            ] else ...[
-                              if (registeredTherapists.isEmpty)
-                                _buildEmptyTherapistsCard(context)
-                              else
-                                ...registeredTherapists
-                                    .map(_buildTherapistCard),
-                            ],
-
-                            const SizedBox(height: 16),
-                            // Safety Notice
-                            Container(
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEEF2FF),
-                                borderRadius: BorderRadius.circular(14),
-                                border:
-                                Border.all(color: const Color(0xFFC7D2FE)),
-                              ),
-                              child: const Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.check_circle_outline,
-                                      color: Color(0xFF4F46E5), size: 22),
-                                  SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Safety & Privacy Protected',
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF312E81),
-                                          ),
-                                        ),
-                                        SizedBox(height: 6),
-                                        Text(
-                                          '• All sessions are end-to-end encrypted\n'
-                                              '• Your identity remains anonymous throughout\n'
-                                              '• Active moderation and crisis support available 24/7\n'
-                                              '• You can end any session at any time',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            height: 1.5,
-                                            color: Color(0xFF4338CA),
-                                          ),
-                                        ),
-                                      ],
+                        const SizedBox(height: 16),
+                        // Safety Notice
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEEF2FF),
+                            borderRadius: BorderRadius.circular(14),
+                            border:
+                            Border.all(color: const Color(0xFFC7D2FE)),
+                          ),
+                          child: const Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.check_circle_outline,
+                                  color: Color(0xFF4F46E5), size: 22),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Safety & Privacy Protected',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF312E81),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    SizedBox(height: 6),
+                                    Text(
+                                      '• All sessions are end-to-end encrypted\n'
+                                          '• Your identity remains anonymous throughout\n'
+                                          '• Only government-verified & admin-approved therapists appear here\n'
+                                          '• You can end any session at any time',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        height: 1.5,
+                                        color: Color(0xFF4338CA),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ],
@@ -364,7 +410,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
-            'No Therapists Registered Yet',
+            'No Approved Therapists Yet',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w600,
@@ -373,7 +419,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'No practitioners have registered under ${widget.therapyType.toUpperCase()} yet. Register a therapist profile to populate this list.',
+            'No practitioners under ${widget.therapyType.toUpperCase()} have completed government & admin verification yet.',
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 14,
@@ -386,7 +432,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
             onPressed: () =>
                 Navigator.pushNamed(context, '/therapist-register'),
             icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-            label: const Text('Register a Therapist'),
+            label: const Text('Register as Therapist'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
@@ -439,8 +485,8 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                 ),
               ),
               ElevatedButton(
-                onPressed: () {
-                  widget.repository.joinPeerGroup(group.id);
+                onPressed: () async {
+                  await widget.service.joinPeerGroup(group);
                   widget.onStartSession(peerGroup: group);
                 },
                 style: ElevatedButton.styleFrom(
@@ -501,13 +547,20 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      therapist.pseudonym,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF0F172A),
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          therapist.pseudonym,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.verified,
+                            size: 17, color: Color(0xFF16A34A)),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -530,18 +583,12 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                         Text(
                           therapist.reviews == 0
                               ? 'New'
-                              : '${therapist.rating}',
+                              : '${therapist.rating} (${therapist.reviews})',
                           style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: Color(0xFF334155)),
                         ),
-                        if (therapist.reviews > 0)
-                          Text(
-                            ' (${therapist.reviews})',
-                            style: const TextStyle(
-                                fontSize: 13, color: Color(0xFF94A3B8)),
-                          ),
                       ],
                     ),
                   ],
@@ -606,7 +653,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                   _formatSelectorButton(
                       'chat', 'Chat', Icons.chat_bubble_outline),
                 if (therapist.sessionTypes.contains('audio'))
-                  _formatSelectorButton('audio', 'Audio', Icons.mic_none),
+                  _formatSelectorButton('audio', 'Voice', Icons.mic_none),
                 if (therapist.sessionTypes.contains('video'))
                   _formatSelectorButton(
                       'video', 'Video', Icons.videocam_outlined),
@@ -629,9 +676,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                   ),
                 ),
                 child: Text(
-                  'Start Session with ${therapist.pseudonym}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  'Start ${_selectedSessionType.toUpperCase()} Session with ${therapist.pseudonym}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -642,7 +687,9 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
               child: TextButton(
                 onPressed: () => setState(() {
                   _selectedTherapistId = therapist.id;
-                  _selectedSessionType = therapist.sessionTypes.first;
+                  _selectedSessionType = therapist.sessionTypes.isNotEmpty
+                      ? therapist.sessionTypes.first
+                      : 'chat';
                 }),
                 style: TextButton.styleFrom(
                   backgroundColor: const Color(0xFFF1F5F9),
