@@ -67,7 +67,7 @@ Prerequisites
 * Flutter SDK (>=3.2.0 <4.0.0)
 * A Supabase project
 
-1. Supabase Database & Storage Setup
+* Supabase Database & Storage Setup
 open the SQL Editor iin your supabase dashboard and execute the schema setup:
 
 SQL
@@ -132,13 +132,13 @@ create table if not exists public.peer_groups (
 id uuid primary key default gen_random_uuid(),
 name text not null,
 created_by text not null,
-members int not nulll default 1,
+members int not null default 1,
 next_session text not null,
-created_at timestamptz dedault now()
+created_at timestamptz default now()
 );
 
 -- 6. Live Session Messages
-create table if not exxists public.session_messages (
+create table if not exists public.session_messages (
 id uuid primary key default gen_random_uuid(),
 random_id text not null,
 sender_name text not null,
@@ -164,23 +164,52 @@ create policy "Authenticated Read Passports" on storage.objects
 for insert with check (bucket_id = 'kyc-passports');
 ```
 
-2. Configure App Credential
+* Configure App Credential
 Update **lib/main.dart** with your sSupabase Project URL and Anon Key:
 
 ```text
+
+Dart
+
+
 await Supabase.initiate(
 url: 'https//YOUR_PROJECT_ID.supabase.co',
 publishableKey: 'YOUR_PUBLISHABLE_KEY',
 );
 ```
 
-3. Platform Permissions (Camera, Microphone & Gallery )
+* Platform Permissions (Camera, Microphone & Gallery )
 Android (**android/app/src/main/AndroidManifest.xml**):
 ```text
+
+XML
+
+
 <uses-permission android:name="android.permission.CAMERA" />
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
 <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />"
 <uses-permission android:name="android.permission.INTERNET" />
 
 ```
+
+iOS(**ios/Runner/info.plist**):
+```text
+
+XML
+
+<key>NSMicrophoneUsageDescription</key>
+<string>Allow AnonCare to access your microphone</string>
+<key>NSCameraUsageDescription</key>
+<string>Allow AnonCare to access your camera</string>
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Allow AnonCare to access your photo library for upload passport verification</string>
+```
+
+* Install Dependencies & Run
+```text
+
+Bash
+
+flutter pub get
+flutter run
 ```
