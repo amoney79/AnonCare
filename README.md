@@ -137,3 +137,29 @@ next_session text not null,
 created_at timestamptz dedault now()
 );
 
+-- 6. Live Session Messages
+create table if not exxists public.session_messages (
+id uuid primary key default gen_random_uuid(),
+random_id text not null,
+sender_name text not null,
+is_user boolean not null,
+content text not null,
+created_at timestamptz default now()
+);
+
+-- Enable Realtime Publications
+alter publication supabase_realtime add table public.session_message;
+alter publication supabase_realtime add table public.therapists;
+alter publication supabase_realtime add table public.platform_settings;
+
+--Create storage Bucket for passport photos
+insert into storage.buckets (id, name, public)
+values ('kyc-passports', 'kyc-passport', true)
+on conflict (id) do nothing;
+
+create policy "Public Read Passports" on storage.objects
+for select using (bucket_id = 'kyc-passports');
+
+create policy "Authenticated Read Passports" on storage.objects
+for insert with check (bucket_id = 'kyc-passports');
+
