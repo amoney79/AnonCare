@@ -127,3 +127,13 @@ steps jsonb not null,
 created_at timestamptz default now()
 );
 
+--5. Peer Support Groups
+create table if not exists public.peer_groups (
+id uuid primary key default gen_random_uuid(),
+name text not null,
+created_by text not null,
+members int not nulll default 1,
+next_session text not null,
+created_at timestamptz dedault now()
+);
+
