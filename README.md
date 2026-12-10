@@ -59,3 +59,38 @@ lib/
     ├── therapist_portal_screen.dart       # Verification status & 6+ step self-guided program builder
     ├── admin_auth_screen.dart             # Admin Real Name + Email login with automatic pseudonym masking
     └── admin_screen.dart                  # Government KYC verification queue & platform access switches
+```
+
+### Getting Started
+
+Prerequisites
+* Flutter SDK (>=3.2.0 <4.0.0)
+* A Supabase project
+
+1. Supabase Database & Storage Setup
+open the SQL Editor iin your supabase dashboard and execute the schema setup:
+
+SQL
+
+```text
+--1.Platform Governance Settings
+
+create table if not exists public.platform_settings (
+id int primary key default 1,
+allow_new_user_signups boolean not null default true,
+allow_therapist_applications boolean not null default true,
+allow_peer_circles boolean not null default true,
+maintenance_mode boolean not null default false
+);
+
+insert into public.platform_settings (id) values (1) on conflict(id) do nothing;
+
+--2. Admin Profiles (Real Name + Email mapped to Pseudonym)
+create table if not exists public.admin_profiles (
+id uuid primary key references auth.users(id) on delete cascade,
+real_name text not null,
+email text not null,
+pseudonym text not null,
+created_at timestamptz default now()
+);
+
