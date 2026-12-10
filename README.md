@@ -94,3 +94,36 @@ pseudonym text not null,
 created_at timestamptz default now()
 );
 
+--3. Therapists (Confidential KYC + Public Anonymous Profile)
+create table if not exists public.therapists (
+id uuid primary key default gen_random_uuid(),
+user_id uuid references auth.users(id) on delete cascade,
+legal_name text not null,
+license_number text not null,
+passport_photo_url text not null,
+govt_verified  boolean not  null default false,
+verification_status text not null default 'pending',
+rejection_reason text,
+pseudonym text not null,
+therapy_category text not null,
+specialty text not null,
+experience text not null,
+rating numeric not null default 0.0,
+reviews int not null default 0,
+availability text not null default 'Available today',
+session_types text[] not null default array['chat'],
+bio text not null,
+created_at timestamptz default now(),
+);
+
+--4. Therapist-Created Self-Guided programs (
+create table if not exists public.self_guided_programs(
+id uuid primary key default gen_random_uuid(),
+therapist_id uuid references public.therapists(id) on delete cascade,
+therapist_pseudonym text not null,
+title text not null,
+category text not  null,
+steps jsonb not null,
+created_at timestamptz default now()
+);
+
