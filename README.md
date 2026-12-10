@@ -162,4 +162,25 @@ for select using (bucket_id = 'kyc-passports');
 
 create policy "Authenticated Read Passports" on storage.objects
 for insert with check (bucket_id = 'kyc-passports');
+```
 
+2. Configure App Credential
+Update **lib/main.dart** with your sSupabase Project URL and Anon Key:
+
+```text
+await Supabase.initiate(
+url: 'https//YOUR_PROJECT_ID.supabase.co',
+publishableKey: 'YOUR_PUBLISHABLE_KEY',
+);
+```
+
+3. Platform Permissions (Camera, Microphone & Gallery )
+Android (**android/app/src/main/AndroidManifest.xml**):
+```text
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />"
+<uses-permission android:name="android.permission.INTERNET" />
+
+```
+```
