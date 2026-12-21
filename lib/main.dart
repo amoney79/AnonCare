@@ -47,7 +47,7 @@ class _TherapyAppState extends State<TherapyApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Therapy App',
+      title: 'AnonCare App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

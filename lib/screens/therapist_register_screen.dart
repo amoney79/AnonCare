@@ -56,9 +56,9 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   Future<void> _pickPassportImage() async {
     try {
       final result = await FilePicker.pickFiles(type: FileType.image);
-      if (result != null && result.files.isNotEmpty) {
-        final platformFile = result.files.first;
-        final bytes = await platformFile.xFile.readAsBytes();
+      if (result.isNotEmpty) {
+        final platformFile = result.first;
+        final bytes = await platformFile.readAsBytes();
         setState(() {
           _passportBytes = bytes;
           _passportFileName = platformFile.name;
@@ -284,7 +284,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: _selectedCategory,
+                    initialValue: _selectedCategory,
                     decoration: _dec('Therapy Track'),
                     items: const [
                       DropdownMenuItem(value: 'cbt', child: Text('CBT')),

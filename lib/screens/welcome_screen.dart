@@ -59,7 +59,7 @@ class WelcomeScreen extends StatelessWidget {
                             SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                'Anonymous & Encrypted',
+                                'Anonymous',
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 13,
