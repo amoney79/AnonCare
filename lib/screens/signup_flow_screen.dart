@@ -155,7 +155,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         title: Text(
-          _isSignInMode ? 'Retrieve Your Account' : 'Create Anonymous Account',
+          _isSignInMode ? 'Sign In' : 'Sign Up',
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -224,8 +224,8 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                         Expanded(
                           child: Text(
                             _isSignInMode
-                                ? 'Enter your saved Pseudonym and Secret Passphrase to restore your account.'
-                                : 'Email is optional. If an official Admin email is entered, the Admin Console unlocks automatically.',
+                                ? 'Enter your Pseudonym and  Password to sign In.'
+                                : 'Create your account by entering your details.',
                             style: const TextStyle(
                               fontSize: 13,
                               height: 1.4,
@@ -269,7 +269,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
 
                   if (_isSignInMode) ...[
                     const Text(
-                      'Welcome Back',
+                      'Welcome',
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w600,
@@ -278,7 +278,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Sign in with your anonymous credentials to retrieve your account.',
+                      'Sign in with your account details.',
                       style: TextStyle(fontSize: 14.5, color: Color(0xFF475569)),
                     ),
                     const SizedBox(height: 22),
@@ -295,14 +295,14 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    _fieldLabel('Secret Passphrase / PIN'),
+                    _fieldLabel('Password'),
                     TextField(
                       controller: _passphraseController,
                       obscureText: _obscurePassphrase,
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (_) => _handleSignIn(),
                       decoration: _inputDecoration(
-                        hint: 'Enter your secret passphrase',
+                        hint: 'Enter your password',
                         icon: Icons.key_outlined,
                         suffix: IconButton(
                           icon: Icon(
@@ -335,8 +335,8 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                           : const Icon(Icons.lock_open_outlined, size: 18),
                       label: Text(
                         _isLoading
-                            ? 'Retrieving Account...'
-                            : 'Sign In & Retrieve Account',
+                            ? 'Signing in...'
+                            : 'Sign In',
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w600),
                       ),
@@ -381,7 +381,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
 
                     if (_createStep == 1) ...[
                       const Text(
-                        'Step 1: Identity & Optional Email',
+                        'Step 1: Identity',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w600,
@@ -390,7 +390,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       ),
                       const SizedBox(height: 6),
                       const Text(
-                        'Choose your anonymous pseudonym. Add an email if you are an Admin to unlock the Admin Console.',
+                        'Choose your anonymous pseudonym. Add an email address to protect your account.',
                         style: TextStyle(fontSize: 14.5, color: Color(0xFF475569)),
                       ),
                       const SizedBox(height: 22),
@@ -408,7 +408,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       const SizedBox(height: 16),
 
                       _fieldLabel(
-                          'Email Address (Optional — Required for Admin Access)'),
+                          'Email Address'),
                       TextField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
@@ -416,7 +416,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                         onSubmitted: (_) => _handleCreateAccountStep(),
                         decoration: _inputDecoration(
                           hint:
-                          'Leave blank for full anonymity, or enter email',
+                          'Enter your email',
                           icon: Icons.email_outlined,
                         ),
                       ),
@@ -437,7 +437,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                           ),
                         ),
                         child: const Text(
-                          'Next: Set Recovery Passphrase',
+                          'Next: Set Password',
                           style: TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w600),
                         ),
