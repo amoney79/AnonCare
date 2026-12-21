@@ -159,15 +159,14 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Reset Secret Passphrase'),
+          title: const Text('Reset Password'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Enter your pseudonym and the optional recovery email linked to your account. '
-                      'If you never added an email, reset is not available for privacy reasons.',
+                  'Enter your pseudonym and recovery email linked to your account. ',
                   style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 14),
@@ -203,7 +202,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                   controller: newPassCtrl,
                   obscureText: true,
                   decoration: const InputDecoration(
-                    labelText: 'New Passphrase (min 4 chars)',
+                    labelText: 'New Password',
                     border: OutlineInputBorder(),
                   ),
                 ),
@@ -223,7 +222,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                     emailCtrl.text.trim().isEmpty ||
                     newPassCtrl.text.trim().length < 4) {
                   setDialogState(() => dialogError =
-                  'Fill all fields (passphrase min 4 characters).');
+                  'Fill all fields.');
                   return;
                 }
                 setDialogState(() {
@@ -241,7 +240,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text(
-                          'Passphrase updated. You can now sign in.'),
+                          'Password updated. You can now sign in.'),
                       backgroundColor: Color(0xFF16A34A),
                     ),
                   );
@@ -264,7 +263,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                 child: CircularProgressIndicator(
                     strokeWidth: 2, color: Colors.white),
               )
-                  : const Text('Reset Passphrase'),
+                  : const Text('Reset Password'),
             ),
           ],
         ),
