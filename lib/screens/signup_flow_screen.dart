@@ -68,7 +68,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
       if (profile.isAdmin) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Admin email verified — Admin Console unlocked.'),
+            content: Text('Admin email verified.'),
             backgroundColor: Color(0xFF4F46E5),
           ),
         );

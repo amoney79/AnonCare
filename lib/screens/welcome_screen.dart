@@ -186,7 +186,7 @@ class WelcomeScreen extends StatelessWidget {
                               iconColor: const Color(0xFF4F46E5),
                               title: 'Anonymous Signup',
                               desc:
-                              'Choose a pseudonym and minimal profile—no personal details required',
+                              'Choose a pseudonym and minimal profile',
                             ),
                             _buildFeatureCard(
                               icon: Icons.lock_outline,
