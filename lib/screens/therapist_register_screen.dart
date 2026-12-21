@@ -56,9 +56,9 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   Future<void> _pickPassportImage() async {
     try {
       final result = await FilePicker.pickFiles(type: FileType.image);
-      if (result.isNotEmpty) {
-        final platformFile = result.first;
-        final bytes = await platformFile.readAsBytes();
+      if (result != null && result.files.isNotEmpty) {
+        final platformFile = result.files.first;
+        final bytes = await platformFile.xFile.readAsBytes();
         setState(() {
           _passportBytes = bytes;
           _passportFileName = platformFile.name;
