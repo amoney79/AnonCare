@@ -76,7 +76,7 @@ class SupabaseService extends ChangeNotifier {
   }
 
   // ==========================================
-  // ANONYMOUS CLIENT AUTH + ADMIN EMAIL CHECK
+  // ANONYMOUS CLIENT AUTH + ROLE MATCHING
   // ==========================================
   String _hashPassphrase(String passphrase) {
     return sha256.convert(utf8.encode(passphrase.trim())).toString();
@@ -102,6 +102,29 @@ class SupabaseService extends ChangeNotifier {
     }
   }
 
+  Future<Therapist?> _checkAndLoadTherapistByPseudonym(String pseudonym) async {
+    if (pseudonym.trim().isEmpty) return null;
+    final cleanName = pseudonym.trim();
+
+    try {
+      final record = await client
+          .from('therapists')
+          .select()
+          .ilike('pseudonym', cleanName)
+          .maybeSingle();
+
+      if (record != null) {
+        final t = Therapist.fromMap(record);
+        currentTherapist = t;
+        notifyListeners();
+        return t;
+      }
+    } catch (e) {
+      debugPrint('[Supabase Therapist Pseudonym Check Error] $e');
+    }
+    return null;
+  }
+
   Future<UserProfile> createAnonymousClient({
     required String pseudonym,
     required String passphrase,
@@ -124,6 +147,7 @@ class SupabaseService extends ChangeNotifier {
 
     final adminMatch =
     cleanEmail.isNotEmpty ? await verifyAdminEmail(cleanEmail) : null;
+    final therapistMatch = await _checkAndLoadTherapistByPseudonym(cleanPseudonym);
 
     final inserted = await client
         .from('client_profiles')
@@ -143,6 +167,8 @@ class SupabaseService extends ChangeNotifier {
       avatar: (inserted['avatar'] as String?) ?? avatar,
       email: inserted['email'] as String?,
       isAdmin: adminMatch != null || (inserted['is_admin'] == true),
+      isTherapist: therapistMatch != null,
+      therapist: therapistMatch,
     );
   }
 
@@ -167,6 +193,7 @@ class SupabaseService extends ChangeNotifier {
     final savedEmail = (row['email'] as String?) ?? '';
     final adminMatch =
     savedEmail.isNotEmpty ? await verifyAdminEmail(savedEmail) : null;
+    final therapistMatch = await _checkAndLoadTherapistByPseudonym(cleanPseudonym);
 
     return UserProfile(
       id: row['id'].toString(),
@@ -174,6 +201,8 @@ class SupabaseService extends ChangeNotifier {
       avatar: (row['avatar'] as String?) ?? 'fox',
       email: savedEmail.isEmpty ? null : savedEmail,
       isAdmin: adminMatch != null || (row['is_admin'] == true),
+      isTherapist: therapistMatch != null,
+      therapist: therapistMatch,
     );
   }
 
