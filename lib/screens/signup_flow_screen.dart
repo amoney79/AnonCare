@@ -444,7 +444,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       ),
                     ] else if (_createStep == 2) ...[
                       const Text(
-                        'Step 2: Set a Secret Passphrase',
+                        'Step 2: Set a Password',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w600,
@@ -458,14 +458,14 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                             fontSize: 14.5, color: Color(0xFF475569)),
                       ),
                       const SizedBox(height: 22),
-                      _fieldLabel('Secret Passphrase / PIN (min 4 chars)'),
+                      _fieldLabel('Password'),
                       TextField(
                         controller: _passphraseController,
                         autofocus: true,
                         obscureText: _obscurePassphrase,
                         onChanged: (_) => setState(() {}),
                         decoration: _inputDecoration(
-                          hint: 'Create a memorable passphrase',
+                          hint: 'Create a password',
                           icon: Icons.key_outlined,
                           suffix: IconButton(
                             icon: Icon(
@@ -480,14 +480,14 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      _fieldLabel('Confirm Secret Passphrase'),
+                      _fieldLabel('Confirm Password'),
                       TextField(
                         controller: _confirmPassphraseController,
                         obscureText: _obscurePassphrase,
                         onChanged: (_) => setState(() {}),
                         onSubmitted: (_) => _handleCreateAccountStep(),
                         decoration: _inputDecoration(
-                          hint: 'Re-enter passphrase',
+                          hint: 'Re-enter password',
                           icon: Icons.check_circle_outline,
                         ),
                       ),
@@ -651,7 +651,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                                     strokeWidth: 2, color: Colors.white),
                               )
                                   : const Text(
-                                'Create & Enter Dashboard',
+                                'Create Account',
                                 style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600),
