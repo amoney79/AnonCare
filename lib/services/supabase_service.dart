@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../models/app_models.dart';
 
 class SupabaseService extends ChangeNotifier {
@@ -734,4 +736,69 @@ class SupabaseService extends ChangeNotifier {
     if (streakDays == 0) streakDays = 1;
     notifyListeners();
   }
+}
+// ==========================================
+// CLIENT RECOVERY & PROFILE / SETTINGS
+// ==========================================
+Future<void> resetClientPassphrase({
+  required String pseudonym,
+  required String recoveryEmail,
+  required String newPassphrase,
+}) async {
+  final cleanPseudo = pseudonym.trim();
+  final cleanEmail = recoveryEmail.trim().toLowerCase();
+
+  final row = await client
+      .from('client_profiles')
+      .select('id, email')
+      .ilike('pseudonym', cleanPseudo)
+      .maybeSingle();
+
+  final savedEmail = (row?['email'] as String? ?? '').trim().toLowerCase();
+  if (row == null || savedEmail.isEmpty || savedEmail != cleanEmail) {
+    throw Exception(
+      'No account found.'
+    );
+  }
+
+  await client
+      .from('client_profiles')
+      .update({'passphrase': newPassphrase.trim()})
+      .eq('id', row['id']);
+}
+
+Future<UserProfile> updateClientProfile({
+  required String userId,
+  required String pseudonym,
+  required String avatar,
+  String? email,
+}) async {
+  final cleanEmail = (email ?? '').trim().toLowerCase();
+  final adminMatch =
+  cleanEmail.isNotEmpty ? await verifyAdminEmail(cleanEmail) : null;
+
+  final updated = await client
+      .from('client_profiles')
+      .update({
+    'pseudonym': pseudonym.trim(),
+    'avatar': avatar,
+    'email': cleanEmail.isEmpty ? null : cleanEmail,
+    'is_admin': adminMatch != null,
+  })
+      .eq('id', userId)
+      .select()
+      .single();
+
+  return UserProfile(
+    id: updated['id'].toString(),
+    pseudonym: updated['pseudonym'] as String,
+    avatar: (updated['avatar'] as String?) ?? avatar,
+    email: updated['email'] as String?,
+    isAdmin: adminMatch != null || (updated['is_admin'] == true),
+  );
+}
+
+Future<void> deleteClientAccount(String userId) async {
+  await client.from('client_profiles').delete().eq('id', userId);
+  notifyListeners();
 }
