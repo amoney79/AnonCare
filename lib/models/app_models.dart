@@ -6,11 +6,19 @@ class UserProfile {
   final String id;
   final String pseudonym;
   final String avatar;
+  final String? email;
+  final bool isAdmin;
+  final bool isTherapist;
+  final Therapist? therapist;
 
   UserProfile({
     this.id = '',
     required this.pseudonym,
     required this.avatar,
+    this.email,
+    this.isAdmin = false,
+    this.isTherapist = false,
+    this.therapist,
   });
 
   factory UserProfile.fromMap(Map<String, dynamic> map) {
@@ -18,6 +26,9 @@ class UserProfile {
       id: map['id']?.toString() ?? '',
       pseudonym: map['pseudonym'] ?? 'Anonymous',
       avatar: map['avatar'] ?? 'fox',
+      email: map['email'],
+      isAdmin: map['is_admin'] ?? false,
+      isTherapist: map['is_therapist'] ?? false,
     );
   }
 }

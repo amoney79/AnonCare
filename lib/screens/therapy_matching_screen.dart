@@ -51,7 +51,8 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
     if (!widget.service.allowPeerCircles) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Creating new peer circles is currently paused by Admin.'),
+          content:
+          Text('Creating new peer circles is currently paused by Admin.'),
           backgroundColor: Color(0xFFD97706),
         ),
       );
@@ -151,65 +152,63 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 850),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          IconButton(
-                            onPressed: widget.onBack,
-                            icon: const Icon(Icons.arrow_back,
-                                color: Color(0xFF475569)),
-                          ),
-                          const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isPeerSupport
-                                    ? 'Peer Support Circles'
-                                    : 'Find Your Therapist',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                              Text(
-                                isPeerSupport
-                                    ? 'Join or create an anonymous community circle'
-                                    : 'Match with government-verified licensed professionals',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF475569),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                      IconButton(
+                        onPressed: widget.onBack,
+                        icon: const Icon(Icons.arrow_back,
+                            color: Color(0xFF475569)),
                       ),
-                      Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => setState(_loadData),
-                            icon: const Icon(Icons.refresh,
-                                color: Color(0xFF475569)),
-                            tooltip: 'Refresh',
-                          ),
-                          if (isPeerSupport)
-                            ElevatedButton.icon(
-                              onPressed: _showCreatePeerGroupDialog,
-                              icon: const Icon(Icons.add, size: 18),
-                              label: const Text('New Circle'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4F46E5),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isPeerSupport
+                                  ? 'Peer Support Circles'
+                                  : 'Find Your Therapist',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0F172A),
                               ),
                             ),
-                        ],
+                            Text(
+                              isPeerSupport
+                                  ? 'Join or create an anonymous community circle'
+                                  : 'Match with government-verified licensed professionals',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF475569),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      IconButton(
+                        onPressed: () => setState(_loadData),
+                        icon: const Icon(Icons.refresh,
+                            color: Color(0xFF475569)),
+                        tooltip: 'Refresh',
+                      ),
+                      if (isPeerSupport)
+                        ElevatedButton.icon(
+                          onPressed: _showCreatePeerGroupDialog,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('New'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF4F46E5),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -484,6 +483,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: () async {
                   await widget.service.joinPeerGroup(group);
@@ -511,9 +511,12 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
               const Icon(Icons.calendar_today_outlined,
                   size: 15, color: Color(0xFF64748B)),
               const SizedBox(width: 6),
-              Text(
-                'Schedule: ${group.nextSession}',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+              Expanded(
+                child: Text(
+                  'Schedule: ${group.nextSession}',
+                  style:
+                  const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                ),
               ),
             ],
           ),
@@ -524,6 +527,9 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
 
   Widget _buildTherapistCard(Therapist therapist) {
     final isSelected = _selectedTherapistId == therapist.id;
+    final displayName = therapist.legalName.isNotEmpty
+        ? therapist.legalName
+        : therapist.pseudonym;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -541,20 +547,39 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              // Public Profile Photo
+              ClipOval(
+                child: Image.network(
+                  therapist.passportPhotoUrl,
+                  width: 58,
+                  height: 58,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 58,
+                    height: 58,
+                    color: const Color(0xFFEEF2FF),
+                    child: const Icon(Icons.person,
+                        color: Color(0xFF4F46E5), size: 30),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Text(
-                          therapist.pseudonym,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF0F172A),
+                        Flexible(
+                          child: Text(
+                            displayName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF0F172A),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -564,50 +589,57 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      therapist.specialty,
+                      '${therapist.specialty} • License #${therapist.licenseNumber}',
                       style: const TextStyle(
-                          fontSize: 14, color: Color(0xFF475569)),
+                          fontSize: 13.5, color: Color(0xFF475569)),
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           '${therapist.experience} experience',
                           style: const TextStyle(
                               fontSize: 13, color: Color(0xFF64748B)),
                         ),
-                        const SizedBox(width: 14),
-                        const Icon(Icons.star,
-                            size: 16, color: Color(0xFFFACC15)),
-                        const SizedBox(width: 4),
-                        Text(
-                          therapist.reviews == 0
-                              ? 'New'
-                              : '${therapist.rating} (${therapist.reviews})',
-                          style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF334155)),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.star,
+                                size: 16, color: Color(0xFFFACC15)),
+                            const SizedBox(width: 4),
+                            Text(
+                              therapist.reviews == 0
+                                  ? 'New'
+                                  : '${therapist.rating} (${therapist.reviews})',
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF334155)),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0FDF4),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            therapist.availability,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ],
-                ),
-              ),
-              Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  therapist.availability,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF15803D),
-                  ),
                 ),
               ),
             ],
@@ -676,7 +708,8 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                   ),
                 ),
                 child: Text(
-                  'Start ${_selectedSessionType.toUpperCase()} Session with ${therapist.pseudonym}',
+                  'Start ${_selectedSessionType.toUpperCase()} Session with $displayName',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),

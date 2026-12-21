@@ -57,12 +57,15 @@ class WelcomeScreen extends StatelessWidget {
                             Icon(Icons.shield_outlined,
                                 size: 16, color: Color(0xFF4F46E5)),
                             SizedBox(width: 8),
-                            Text(
-                              'Anonymous & Encrypted',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF475569),
-                                fontWeight: FontWeight.w500,
+                            Flexible(
+                              child: Text(
+                                'Anonymous & Encrypted',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF475569),
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
                           ],
@@ -70,7 +73,7 @@ class WelcomeScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 28),
                       const Text(
-                        'Therapy App',
+                        'AnonCare',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 44,
@@ -118,7 +121,7 @@ class WelcomeScreen extends StatelessWidget {
                               shadowColor: const Color(0xFFC7D2FE),
                             ),
                             child: const Text(
-                              'Get Started Anonymously',
+                              'Get Started',
                               style: TextStyle(
                                   fontSize: 16, fontWeight: FontWeight.w600),
                             ),

@@ -43,7 +43,8 @@ class SupabaseService extends ChangeNotifier {
         notifyListeners();
       }
     } on PostgrestException catch (e, stackTrace) {
-      debugPrint('[Supabase PostgrestException loadPlatformSettings] ${e.message}');
+      debugPrint(
+          '[Supabase PostgrestException loadPlatformSettings] ${e.message}');
       debugPrintStack(stackTrace: stackTrace);
     } catch (e, stackTrace) {
       debugPrint('[Supabase Error loadPlatformSettings] $e');
@@ -54,10 +55,13 @@ class SupabaseService extends ChangeNotifier {
   Future<void> updatePlatformSetting(String column, bool value) async {
     debugPrint('[Supabase] Updating platform setting $column -> $value');
     try {
-      await client.from('platform_settings').update({column: value}).eq('id', 1);
+      await client
+          .from('platform_settings')
+          .update({column: value}).eq('id', 1);
       await loadPlatformSettings();
     } on PostgrestException catch (e, stackTrace) {
-      debugPrint('[Supabase PostgrestException updatePlatformSetting] ${e.message}');
+      debugPrint(
+          '[Supabase PostgrestException updatePlatformSetting] ${e.message}');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } catch (e, stackTrace) {
@@ -65,6 +69,100 @@ class SupabaseService extends ChangeNotifier {
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     }
+  }
+
+  // ==========================================
+  // ANONYMOUS CLIENT AUTH + ADMIN EMAIL CHECK
+  // ==========================================
+  Future<AdminProfile?> verifyAdminEmail(String email) async {
+    final normalized = email.trim().toLowerCase();
+    if (normalized.isEmpty) return null;
+    try {
+      final row = await client
+          .from('admin_profiles')
+          .select()
+          .ilike('email', normalized)
+          .maybeSingle();
+      if (row == null) return null;
+      final admin = AdminProfile.fromMap(row);
+      currentAdmin = admin;
+      notifyListeners();
+      return admin;
+    } catch (e) {
+      debugPrint('[Supabase verifyAdminEmail Error] $e');
+      return null;
+    }
+  }
+
+  Future<UserProfile> createAnonymousClient({
+    required String pseudonym,
+    required String passphrase,
+    required String avatar,
+    String email = '',
+  }) async {
+    final cleanPseudonym = pseudonym.trim();
+    final cleanEmail = email.trim().toLowerCase();
+
+    final existing = await client
+        .from('client_profiles')
+        .select('id')
+        .ilike('pseudonym', cleanPseudonym)
+        .maybeSingle();
+    if (existing != null) {
+      throw Exception(
+          'That pseudonym is already taken. Choose another or Sign In.');
+    }
+
+    final adminMatch =
+    cleanEmail.isNotEmpty ? await verifyAdminEmail(cleanEmail) : null;
+
+    final inserted = await client
+        .from('client_profiles')
+        .insert({
+      'pseudonym': cleanPseudonym,
+      'passphrase': passphrase,
+      'avatar': avatar,
+      'email': cleanEmail.isEmpty ? null : cleanEmail,
+      'is_admin': adminMatch != null,
+    })
+        .select()
+        .single();
+
+    return UserProfile(
+      id: inserted['id'].toString(),
+      pseudonym: inserted['pseudonym'] as String,
+      avatar: (inserted['avatar'] as String?) ?? avatar,
+      email: inserted['email'] as String?,
+      isAdmin: adminMatch != null || (inserted['is_admin'] == true),
+    );
+  }
+
+  Future<UserProfile> signInAnonymousClient({
+    required String pseudonym,
+    required String passphrase,
+  }) async {
+    final cleanPseudonym = pseudonym.trim();
+    final row = await client
+        .from('client_profiles')
+        .select()
+        .ilike('pseudonym', cleanPseudonym)
+        .maybeSingle();
+
+    if (row == null || row['passphrase'] != passphrase) {
+      throw Exception('Invalid pseudonym or secret passphrase.');
+    }
+
+    final savedEmail = (row['email'] as String?) ?? '';
+    final adminMatch =
+    savedEmail.isNotEmpty ? await verifyAdminEmail(savedEmail) : null;
+
+    return UserProfile(
+      id: row['id'].toString(),
+      pseudonym: row['pseudonym'] as String,
+      avatar: (row['avatar'] as String?) ?? 'fox',
+      email: savedEmail.isEmpty ? null : savedEmail,
+      isAdmin: adminMatch != null || (row['is_admin'] == true),
+    );
   }
 
   // ==========================================
@@ -84,7 +182,8 @@ class SupabaseService extends ChangeNotifier {
     required String password,
     required bool isRegister,
   }) async {
-    debugPrint('[Supabase Auth] Admin Auth (isRegister: $isRegister, email: $email)');
+    debugPrint(
+        '[Supabase Auth] Admin Auth (isRegister: $isRegister, email: $email)');
     try {
       AuthResponse authRes;
       if (isRegister) {
@@ -184,8 +283,30 @@ class SupabaseService extends ChangeNotifier {
     }
   }
 
+  Future<Therapist?> refreshCurrentTherapist() async {
+    final user = client.auth.currentUser;
+    final targetId = currentTherapist?.id;
+    if (user == null && targetId == null) return currentTherapist;
+
+    try {
+      final query = client.from('therapists').select();
+      final record = user != null
+          ? await query.eq('user_id', user.id).maybeSingle()
+          : await query.eq('id', targetId!).maybeSingle();
+
+      if (record != null) {
+        currentTherapist = Therapist.fromMap(record);
+        notifyListeners();
+      }
+      return currentTherapist;
+    } catch (e) {
+      debugPrint('[Supabase refreshCurrentTherapist Error] $e');
+      return currentTherapist;
+    }
+  }
+
   Future<String> uploadPassportPhoto(Uint8List bytes, String fileName) async {
-    debugPrint('[Supabase Storage] Uploading KYC passport photo: $fileName');
+    debugPrint('[Supabase Storage] Uploading KYC profile photo: $fileName');
     try {
       final ext = fileName.contains('.') ? fileName.split('.').last : 'jpg';
       final path = 'passports/${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -196,7 +317,6 @@ class SupabaseService extends ChangeNotifier {
         fileOptions: FileOptions(contentType: 'image/$ext', upsert: true),
       );
 
-      // Return private storage path for secure signed URL generation
       return path;
     } on StorageException catch (e, stackTrace) {
       debugPrint('[Supabase StorageException uploadPassportPhoto] ${e.message}');
@@ -211,7 +331,7 @@ class SupabaseService extends ChangeNotifier {
 
   Future<String> getPassportSignedUrl(String path) async {
     if (path.isEmpty) return '';
-    if (path.startsWith('http')) return path; // Legacy external URL
+    if (path.startsWith('http')) return path;
     try {
       return await client.storage
           .from('kyc-passports')
@@ -239,7 +359,6 @@ class SupabaseService extends ChangeNotifier {
   }) async {
     debugPrint('[Supabase] Registering therapist application for $email');
     try {
-      // 1. Authenticate / Sign Up User
       User? user = client.auth.currentUser;
       if (user == null) {
         final authRes =
@@ -251,11 +370,9 @@ class SupabaseService extends ChangeNotifier {
         throw Exception('User registration failed.');
       }
 
-      // 2. Upload Passport Photo to Storage
       final photoPath =
       await uploadPassportPhoto(passportBytes, passportFileName);
 
-      // 3. Insert Therapist Record into Database
       final inserted = await client
           .from('therapists')
           .insert({
@@ -311,7 +428,8 @@ class SupabaseService extends ChangeNotifier {
   }
 
   Future<void> setGovtVerified(String therapistId, bool verified) async {
-    debugPrint('[Supabase] Updating govt_verified -> $verified for therapist $therapistId');
+    debugPrint(
+        '[Supabase] Updating govt_verified -> $verified for therapist $therapistId');
     try {
       await client
           .from('therapists')
@@ -346,7 +464,8 @@ class SupabaseService extends ChangeNotifier {
   }
 
   Future<void> rejectTherapist(String therapistId, String reason) async {
-    debugPrint('[Supabase] Rejecting therapist $therapistId with reason: $reason');
+    debugPrint(
+        '[Supabase] Rejecting therapist $therapistId with reason: $reason');
     try {
       await client.from('therapists').update({
         'verification_status': 'rejected',
@@ -370,7 +489,8 @@ class SupabaseService extends ChangeNotifier {
         'verification_status': 'pending',
       }).eq('id', therapistId);
     } on PostgrestException catch (e, stackTrace) {
-      debugPrint('[Supabase PostgrestException resetTherapistToPending] ${e.message}');
+      debugPrint(
+          '[Supabase PostgrestException resetTherapistToPending] ${e.message}');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } catch (e, stackTrace) {
@@ -389,7 +509,8 @@ class SupabaseService extends ChangeNotifier {
     required String category,
     required List<ProgramStepItem> steps,
   }) async {
-    debugPrint('[Supabase] Creating self-guided program "$title" (${steps.length} steps)');
+    debugPrint(
+        '[Supabase] Creating self-guided program "$title" (${steps.length} steps)');
     if (steps.length < 6) {
       throw Exception('A self-guided program must contain at least 6 steps.');
     }
@@ -403,7 +524,8 @@ class SupabaseService extends ChangeNotifier {
       });
       notifyListeners();
     } on PostgrestException catch (e, stackTrace) {
-      debugPrint('[Supabase PostgrestException createSelfGuidedProgram] ${e.message}');
+      debugPrint(
+          '[Supabase PostgrestException createSelfGuidedProgram] ${e.message}');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } catch (e, stackTrace) {
@@ -424,7 +546,8 @@ class SupabaseService extends ChangeNotifier {
           .map((r) => SelfGuidedProgram.fromMap(Map<String, dynamic>.from(r)))
           .toList();
     } on PostgrestException catch (e, stackTrace) {
-      debugPrint('[Supabase PostgrestException fetchSelfGuidedPrograms] ${e.message}');
+      debugPrint(
+          '[Supabase PostgrestException fetchSelfGuidedPrograms] ${e.message}');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } catch (e, stackTrace) {
@@ -447,7 +570,8 @@ class SupabaseService extends ChangeNotifier {
   // PEER GROUPS & THERAPIST MATCHING
   // ==========================================
   Future<List<Therapist>> fetchApprovedTherapists(String category) async {
-    debugPrint('[Supabase] Fetching approved therapists for category: $category');
+    debugPrint(
+        '[Supabase] Fetching approved therapists for category: $category');
     try {
       final rows = await client
           .from('therapists')
@@ -459,7 +583,8 @@ class SupabaseService extends ChangeNotifier {
           .map((r) => Therapist.fromMap(Map<String, dynamic>.from(r)))
           .toList();
     } on PostgrestException catch (e, stackTrace) {
-      debugPrint('[Supabase PostgrestException fetchApprovedTherapists] ${e.message}');
+      debugPrint(
+          '[Supabase PostgrestException fetchApprovedTherapists] ${e.message}');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } catch (e, stackTrace) {
@@ -575,7 +700,8 @@ class SupabaseService extends ChangeNotifier {
     required bool isUser,
     required String content,
   }) async {
-    debugPrint('[Supabase] Sending room message to room $roomId from $senderName');
+    debugPrint(
+        '[Supabase] Sending room message to room $roomId from $senderName');
     try {
       await client.from('session_messages').insert({
         'room_id': roomId,

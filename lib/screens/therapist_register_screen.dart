@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import '../models/app_models.dart';
 import '../services/supabase_service.dart';
@@ -22,7 +21,6 @@ class TherapistRegisterScreen extends StatefulWidget {
 
 class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _picker = ImagePicker();
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -38,7 +36,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   String? _passportFileName;
 
   String _selectedCategory = 'cbt';
-  String _availability = 'Available today';
+  final String _availability = 'Available today';
   final Set<String> _selectedSessionTypes = {'chat', 'audio', 'video'};
   bool _isSubmitting = false;
 
@@ -55,23 +53,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPassportImage(ImageSource source) async {
-    try {
-      final picked = await _picker.pickImage(
-        source: source,
-        maxWidth: 1200,
-        imageQuality: 85,
-      );
-      if (picked != null) {
-        final bytes = await picked.readAsBytes();
-        setState(() {
-          _passportBytes = bytes;
-          _passportFileName = picked.name;
-        });
-        return;
-      }
-    } catch (_) {}
-
+  Future<void> _pickPassportImage() async {
     try {
       final result = await FilePicker.pickFiles(type: FileType.image);
       if (result.isNotEmpty) {
@@ -84,6 +66,14 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
       }
     } catch (err) {
       debugPrint('Photo picker error: $err');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error selecting file: $err'),
+            backgroundColor: const Color(0xFFDC2626),
+          ),
+        );
+      }
     }
   }
 
@@ -103,7 +93,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     if (_passportBytes == null || _passportFileName == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please attach your real passport photo from device.'),
+          content: Text('Please upload your passport photo from your device.'),
           backgroundColor: Color(0xFFDC2626),
         ),
       );
@@ -132,7 +122,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Passport photo & credentials uploaded to Supabase! Awaiting Admin verification.',
+            'Passport photo & credentials submitted! Pending Admin verification.',
           ),
           backgroundColor: Color(0xFF16A34A),
         ),
@@ -142,7 +132,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Registration error: $e'),
+          content: Text('Registration error: ${e.toString().replaceAll("Exception: ", "")}'),
           backgroundColor: const Color(0xFFDC2626),
         ),
       );
@@ -234,7 +224,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                         ),
                         const SizedBox(height: 16),
                         const Text(
-                          'Passport Photo (Attach from Device)',
+                          'Passport Photo (Upload from Device)',
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
@@ -260,36 +250,21 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                           ),
                           const SizedBox(height: 10),
                         ],
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    _pickPassportImage(ImageSource.gallery),
-                                icon: const Icon(Icons.photo_library_outlined),
-                                label: const Text('Choose from Gallery'),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  padding:
-                                  const EdgeInsets.symmetric(vertical: 12),
-                                ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _pickPassportImage,
+                            icon: const Icon(Icons.upload_file),
+                            label: const Text('Upload Passport Photo'),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              padding:
+                              const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    _pickPassportImage(ImageSource.camera),
-                                icon: const Icon(Icons.camera_alt_outlined),
-                                label: const Text('Take Photo'),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  padding:
-                                  const EdgeInsets.symmetric(vertical: 12),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
@@ -309,7 +284,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    initialValue: _selectedCategory,
+                    value: _selectedCategory,
                     decoration: _dec('Therapy Track'),
                     items: const [
                       DropdownMenuItem(value: 'cbt', child: Text('CBT')),
@@ -363,7 +338,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                           strokeWidth: 2, color: Colors.white),
                     )
                         : const Text(
-                      'Upload Passport & Submit Application',
+                      'Submit Credentials for Verification',
                       style: TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600),
                     ),

@@ -96,6 +96,7 @@ class _TherapyAppState extends State<TherapyApp> {
           case '/signup':
             return MaterialPageRoute(
               builder: (context) => SignupFlowScreen(
+                service: _service,
                 onComplete: (UserProfile profile) {
                   Navigator.pushNamedAndRemoveUntil(
                     context,

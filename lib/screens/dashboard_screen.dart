@@ -90,11 +90,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 mainAxisAlignment:
                                 MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Step ${step.stepNumber}: ${step.title}',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
+                                  Expanded(
+                                    child: Text(
+                                      'Step ${step.stepNumber}: ${step.title}',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                   if (isStepDone)
@@ -150,7 +152,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           builder: (context, _) {
             return Column(
               children: [
-                // Top Header Bar with "Register as Therapist" next to "Admin"
+                // Top Header Bar with Dynamic Therapist Button & Conditional Admin Console
                 Container(
                   padding:
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -202,7 +204,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           size: 13, color: Color(0xFF64748B)),
                                       SizedBox(width: 4),
                                       Text(
-                                        'Protected & Anonymous',
+                                        'Anonymous',
                                         style: TextStyle(
                                             fontSize: 12.5,
                                             color: Color(0xFF64748B)),
@@ -214,42 +216,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ],
                           ),
 
-                          // Register as Therapist + Admin Button right next to it
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          // Dynamic Therapist Action + Conditional Admin Button
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              OutlinedButton.icon(
-                                onPressed: () => Navigator.pushNamed(
-                                    context, '/therapist-register'),
-                                icon: const Icon(
-                                    Icons.person_add_alt_1_outlined,
-                                    size: 16),
-                                label: const Text('Register as Therapist'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF4F46E5),
-                                  side: const BorderSide(
-                                      color: Color(0xFFC7D2FE)),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
+                              _buildTherapistActionButton(context),
+                              if (widget.userProfile.isAdmin)
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    if (widget.service.currentAdmin != null) {
+                                      Navigator.pushNamed(
+                                        context,
+                                        '/admin',
+                                        arguments: widget.service.currentAdmin,
+                                      );
+                                    } else {
+                                      Navigator.pushNamed(
+                                          context, '/admin-signin');
+                                    }
+                                  },
+                                  icon: const Icon(
+                                      Icons.admin_panel_settings_outlined,
+                                      size: 16),
+                                  label: const Text('Admin Console'),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF0F172A),
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                onPressed: () => Navigator.pushNamed(
-                                    context, '/admin-signin'),
-                                icon: const Icon(
-                                    Icons.admin_panel_settings_outlined,
-                                    size: 16),
-                                label: const Text('Admin'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0F172A),
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ],
@@ -399,11 +398,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Therapist Self-Guided Programs',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w600,
+                                const Expanded(
+                                  child: Text(
+                                    'Self-Guided Programs',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF0F172A),
+                                    ),
                                   ),
                                 ),
                                 IconButton(
@@ -436,7 +440,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           color: const Color(0xFFE2E8F0)),
                                     ),
                                     child: const Text(
-                                      'No therapist self-guided programs published yet. Therapists can create 6+ step programs from the Therapist Portal.',
+                                      'No self-guided programs published yet.',
                                       textAlign: TextAlign.center,
                                       style:
                                       TextStyle(color: Color(0xFF64748B)),
@@ -470,13 +474,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             mainAxisAlignment:
                                             MainAxisAlignment.spaceBetween,
                                             children: [
-                                              Text(
-                                                p.title,
-                                                style: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
+                                              Expanded(
+                                                child: Text(
+                                                  p.title,
+                                                  overflow:
+                                                  TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
                                                 ),
                                               ),
+                                              const SizedBox(width: 8),
                                               Text(
                                                 'By ${p.therapistPseudonym}',
                                                 style: const TextStyle(
@@ -523,6 +532,90 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTherapistActionButton(BuildContext context) {
+    final therapist = widget.service.currentTherapist;
+
+    // 1. Not registered as a therapist yet
+    if (therapist == null) {
+      return OutlinedButton.icon(
+        onPressed: () async {
+          await Navigator.pushNamed(context, '/therapist-register');
+          if (mounted) setState(() {});
+        },
+        icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
+        label: const Text('Register as Therapist'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFF4F46E5),
+          side: const BorderSide(color: Color(0xFFC7D2FE)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    }
+
+    // 2. Approved -> "Therapist Console"
+    if (therapist.verificationStatus == VerificationStatus.approved) {
+      return ElevatedButton.icon(
+        onPressed: () async {
+          await Navigator.pushNamed(
+            context,
+            '/therapist-portal',
+            arguments: therapist,
+          );
+          if (mounted) {
+            setState(() {
+              _programsFuture = widget.service.fetchSelfGuidedPrograms();
+            });
+          }
+        },
+        icon: const Icon(Icons.medical_services_outlined, size: 16),
+        label: const Text('Therapist Console'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF4F46E5),
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    }
+
+    // 3. Pending or Rejected -> "Pending" / "Rejected"
+    final isRejected =
+        therapist.verificationStatus == VerificationStatus.rejected;
+    return OutlinedButton.icon(
+      onPressed: () async {
+        await widget.service.refreshCurrentTherapist();
+        if (!context.mounted) return;
+        await Navigator.pushNamed(
+          context,
+          '/therapist-portal',
+          arguments: widget.service.currentTherapist ?? therapist,
+        );
+        if (mounted) setState(() {});
+      },
+      icon: Icon(
+        isRejected ? Icons.cancel_outlined : Icons.hourglass_top_rounded,
+        size: 16,
+      ),
+      label: Text(isRejected ? 'Rejected' : 'Pending'),
+      style: OutlinedButton.styleFrom(
+        backgroundColor:
+        isRejected ? const Color(0xFFFEF2F2) : const Color(0xFFFFFBEB),
+        foregroundColor:
+        isRejected ? const Color(0xFFDC2626) : const Color(0xFFD97706),
+        side: BorderSide(
+          color:
+          isRejected ? const Color(0xFFFECACA) : const Color(0xFFFDE68A),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
         ),
       ),
     );

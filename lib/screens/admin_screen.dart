@@ -78,24 +78,17 @@ class _AdminScreenState extends State<AdminScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Passport Photo — ${t.legalName}'),
+        title: Text('Profile Photo — ${t.legalName}'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.network(
-                t.passportPhotoUrl,
+              child: PassportImagePreview(
+                photoUrl: t.passportPhotoUrl,
+                service: widget.service,
+                width: 260,
                 height: 240,
-                width: 240,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  height: 200,
-                  width: 220,
-                  color: const Color(0xFFF1F5F9),
-                  alignment: Alignment.center,
-                  child: const Text('Unable to load image URL'),
-                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -252,22 +245,16 @@ class _AdminScreenState extends State<AdminScreen>
         children: [
           Row(
             children: [
-              // Live Passport Thumbnail
+              // Live Profile Photo Thumbnail
               GestureDetector(
                 onTap: () => _showPassportModal(t),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    t.passportPhotoUrl,
+                  child: PassportImagePreview(
+                    photoUrl: t.passportPhotoUrl,
+                    service: widget.service,
                     width: 64,
                     height: 64,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 64,
-                      height: 64,
-                      color: const Color(0xFFE2E8F0),
-                      child: const Icon(Icons.badge_outlined),
-                    ),
                   ),
                 ),
               ),
@@ -303,13 +290,13 @@ class _AdminScreenState extends State<AdminScreen>
               TextButton.icon(
                 onPressed: () => _showPassportModal(t),
                 icon: const Icon(Icons.zoom_in, size: 18),
-                label: const Text('Passport Photo'),
+                label: const Text('Profile Photo'),
               ),
             ],
           ),
           const SizedBox(height: 14),
 
-          // Manual Government Verification Checkbox (FIXED: shape only, no borderRadius)
+          // Manual Government Verification Checkbox
           Material(
             color: t.govtVerified
                 ? const Color(0xFFF0FDF4)
@@ -337,7 +324,7 @@ class _AdminScreenState extends State<AdminScreen>
               subtitle: Text(
                 t.govtVerified
                     ? 'Verified against Government Practitioner Registry.'
-                    : 'Confirm Name (${t.legalName}), License (${t.licenseNumber}), and Passport Photo against government records.',
+                    : 'Confirm Name (${t.legalName}), License (${t.licenseNumber}), and Profile Photo against government records.',
                 style: const TextStyle(fontSize: 12.5),
               ),
             ),
@@ -440,7 +427,6 @@ class _AdminScreenState extends State<AdminScreen>
     );
   }
 
-  // FIXED: shape only, no borderRadius
   Widget _switchTile(
       String title,
       String sub,
@@ -476,6 +462,94 @@ class _AdminScreenState extends State<AdminScreen>
       label: Text(label),
       selected: _statusFilter == id,
       onSelected: (_) => setState(() => _statusFilter = id),
+    );
+  }
+}
+
+class PassportImagePreview extends StatelessWidget {
+  final String photoUrl;
+  final SupabaseService service;
+  final double width;
+  final double height;
+
+  const PassportImagePreview({
+    super.key,
+    required this.photoUrl,
+    required this.service,
+    this.width = 64,
+    this.height = 64,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (photoUrl.isEmpty) {
+      return _fallback();
+    }
+
+    if (photoUrl.startsWith('http://') || photoUrl.startsWith('https://')) {
+      return Image.network(
+        photoUrl,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallback(),
+      );
+    }
+
+    return FutureBuilder<String>(
+      future: service.getPassportSignedUrl(photoUrl),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            width: width,
+            height: height,
+            color: const Color(0xFFF1F5F9),
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        }
+        final resolvedUrl = snapshot.data;
+        if (resolvedUrl != null &&
+            (resolvedUrl.startsWith('http://') ||
+                resolvedUrl.startsWith('https://'))) {
+          return Image.network(
+            resolvedUrl,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _fallback(),
+          );
+        }
+        return _fallback();
+      },
+    );
+  }
+
+  Widget _fallback() {
+    return Container(
+      width: width,
+      height: height,
+      color: const Color(0xFFEEF2FF),
+      alignment: Alignment.center,
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.badge_outlined, color: Color(0xFF4F46E5), size: 26),
+          SizedBox(height: 4),
+          Text(
+            'Profile Photo Attached',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF312E81)),
+          ),
+        ],
+      ),
     );
   }
 }
