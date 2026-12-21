@@ -99,19 +99,18 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
         return;
       }
       if (email.isNotEmpty && !email.contains('@')) {
-        setState(() =>
-        _errorMessage = 'Enter a valid email address.');
+        setState(() => _errorMessage = 'Enter a valid email address.');
         return;
       }
       setState(() => _createStep = 2);
     } else if (_createStep == 2) {
       if (passphrase.length < 4) {
-        setState(() => _errorMessage =
-        'Password must be at least 4 characters.');
+        setState(
+                () => _errorMessage = 'Password must be at least 4 characters.');
         return;
       }
       if (passphrase != confirm) {
-        setState(() => _errorMessage = 'Password do not match.');
+        setState(() => _errorMessage = 'Passwords do not match.');
         return;
       }
       setState(() => _createStep = 3);
@@ -146,6 +145,131 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
         if (mounted) setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _showForgotPassphraseDialog() {
+    final pseudoCtrl =
+    TextEditingController(text: _pseudonymController.text.trim());
+    final emailCtrl = TextEditingController(text: _emailController.text.trim());
+    final newPassCtrl = TextEditingController();
+    bool isResetting = false;
+    String? dialogError;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Reset Secret Passphrase'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Enter your pseudonym and the optional recovery email linked to your account. '
+                      'If you never added an email, reset is not available for privacy reasons.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 14),
+                if (dialogError != null) ...[
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFFDC2626),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(
+                  controller: pseudoCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Pseudonym',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Recovery Email',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: newPassCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'New Passphrase (min 4 chars)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: isResetting
+                  ? null
+                  : () async {
+                if (pseudoCtrl.text.trim().isEmpty ||
+                    emailCtrl.text.trim().isEmpty ||
+                    newPassCtrl.text.trim().length < 4) {
+                  setDialogState(() => dialogError =
+                  'Fill all fields (passphrase min 4 characters).');
+                  return;
+                }
+                setDialogState(() {
+                  isResetting = true;
+                  dialogError = null;
+                });
+                try {
+                  await widget.service.resetClientPassphrase(
+                    pseudonym: pseudoCtrl.text,
+                    recoveryEmail: emailCtrl.text,
+                    newPassphrase: newPassCtrl.text,
+                  );
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                          'Passphrase updated. You can now sign in.'),
+                      backgroundColor: Color(0xFF16A34A),
+                    ),
+                  );
+                } catch (e) {
+                  setDialogState(() {
+                    isResetting = false;
+                    dialogError =
+                        e.toString().replaceFirst('Exception: ', '');
+                  });
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Colors.white,
+              ),
+              child: isResetting
+                  ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white),
+              )
+                  : const Text('Reset Passphrase'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -224,7 +348,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                         Expanded(
                           child: Text(
                             _isSignInMode
-                                ? 'Enter your Pseudonym and  Password to sign In.'
+                                ? 'Enter your Pseudonym and Password to sign in.'
                                 : 'Create your account by entering your details.',
                             style: const TextStyle(
                               fontSize: 13,
@@ -312,12 +436,25 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                             size: 20,
                             color: const Color(0xFF64748B),
                           ),
-                          onPressed: () => setState(
-                                  () => _obscurePassphrase = !_obscurePassphrase),
+                          onPressed: () => setState(() =>
+                          _obscurePassphrase = !_obscurePassphrase),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 26),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _showForgotPassphraseDialog,
+                        child: const Text(
+                          'Forgot Password?',
+                          style: TextStyle(
+                            color: Color(0xFF4F46E5),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
 
                     ElevatedButton.icon(
                       onPressed: (_pseudonymController.text.trim().isNotEmpty &&
@@ -334,9 +471,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       )
                           : const Icon(Icons.lock_open_outlined, size: 18),
                       label: Text(
-                        _isLoading
-                            ? 'Signing in...'
-                            : 'Sign In',
+                        _isLoading ? 'Signing in...' : 'Sign In',
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w600),
                       ),
@@ -391,7 +526,8 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       const SizedBox(height: 6),
                       const Text(
                         'Choose your anonymous pseudonym. Add an email address to protect your account.',
-                        style: TextStyle(fontSize: 14.5, color: Color(0xFF475569)),
+                        style: TextStyle(
+                            fontSize: 14.5, color: Color(0xFF475569)),
                       ),
                       const SizedBox(height: 22),
 
@@ -407,16 +543,14 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      _fieldLabel(
-                          'Email Address'),
+                      _fieldLabel('Email Address'),
                       TextField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         onChanged: (_) => setState(() {}),
                         onSubmitted: (_) => _handleCreateAccountStep(),
                         decoration: _inputDecoration(
-                          hint:
-                          'Enter your email',
+                          hint: 'Enter your email',
                           icon: Icons.email_outlined,
                         ),
                       ),
@@ -474,8 +608,8 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                                   : Icons.visibility_off_outlined,
                               size: 20,
                             ),
-                            onPressed: () => setState(
-                                    () => _obscurePassphrase = !_obscurePassphrase),
+                            onPressed: () => setState(() =>
+                            _obscurePassphrase = !_obscurePassphrase),
                           ),
                         ),
                       ),
@@ -551,7 +685,8 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
                       const SizedBox(height: 6),
                       const Text(
                         'This avatar will be saved to your profile whenever you sign in.',
-                        style: TextStyle(fontSize: 14.5, color: Color(0xFF475569)),
+                        style: TextStyle(
+                            fontSize: 14.5, color: Color(0xFF475569)),
                       ),
                       const SizedBox(height: 22),
                       GridView.builder(
