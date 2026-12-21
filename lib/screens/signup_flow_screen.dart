@@ -100,18 +100,18 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
       }
       if (email.isNotEmpty && !email.contains('@')) {
         setState(() =>
-        _errorMessage = 'Enter a valid email address or leave it blank.');
+        _errorMessage = 'Enter a valid email address.');
         return;
       }
       setState(() => _createStep = 2);
     } else if (_createStep == 2) {
       if (passphrase.length < 4) {
         setState(() => _errorMessage =
-        'Secret passphrase must be at least 4 characters.');
+        'Password must be at least 4 characters.');
         return;
       }
       if (passphrase != confirm) {
-        setState(() => _errorMessage = 'Secret passphrases do not match.');
+        setState(() => _errorMessage = 'Password do not match.');
         return;
       }
       setState(() => _createStep = 3);
@@ -128,7 +128,7 @@ class _SignupFlowScreenState extends State<SignupFlowScreen> {
         if (profile.isAdmin) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Admin email validated — Admin Console unlocked.'),
+              content: Text('Admin verified.'),
               backgroundColor: Color(0xFF4F46E5),
             ),
           );
