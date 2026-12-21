@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -76,6 +78,10 @@ class SupabaseService extends ChangeNotifier {
   // ==========================================
   // ANONYMOUS CLIENT AUTH + ADMIN EMAIL CHECK
   // ==========================================
+  String _hashPassphrase(String passphrase) {
+    return sha256.convert(utf8.encode(passphrase.trim())).toString();
+  }
+
   Future<AdminProfile?> verifyAdminEmail(String email) async {
     final normalized = email.trim().toLowerCase();
     if (normalized.isEmpty) return null;
@@ -104,6 +110,7 @@ class SupabaseService extends ChangeNotifier {
   }) async {
     final cleanPseudonym = pseudonym.trim();
     final cleanEmail = email.trim().toLowerCase();
+    final hashed = _hashPassphrase(passphrase);
 
     final existing = await client
         .from('client_profiles')
@@ -122,7 +129,7 @@ class SupabaseService extends ChangeNotifier {
         .from('client_profiles')
         .insert({
       'pseudonym': cleanPseudonym,
-      'passphrase': passphrase,
+      'passphrase_hash': hashed,
       'avatar': avatar,
       'email': cleanEmail.isEmpty ? null : cleanEmail,
       'is_admin': adminMatch != null,
@@ -144,13 +151,16 @@ class SupabaseService extends ChangeNotifier {
     required String passphrase,
   }) async {
     final cleanPseudonym = pseudonym.trim();
+    final hashed = _hashPassphrase(passphrase);
+
     final row = await client
         .from('client_profiles')
         .select()
         .ilike('pseudonym', cleanPseudonym)
         .maybeSingle();
 
-    if (row == null || row['passphrase'] != passphrase) {
+    final storedHash = row?['passphrase_hash'] as String?;
+    if (row == null || storedHash == null || storedHash != hashed) {
       throw Exception('Invalid pseudonym or secret passphrase.');
     }
 
@@ -191,7 +201,7 @@ class SupabaseService extends ChangeNotifier {
 
     await client
         .from('client_profiles')
-        .update({'passphrase': newPassphrase.trim()})
+        .update({'passphrase_hash': _hashPassphrase(newPassphrase)})
         .eq('id', row['id']);
   }
 
