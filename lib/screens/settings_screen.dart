@@ -58,7 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     if (email.isNotEmpty && !email.contains('@')) {
-      _showSnack('Enter a valid email address or leave it blank.',
+      _showSnack('Enter a valid email address.',
           isError: true);
       return;
     }
@@ -75,7 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       _showSnack(
         updated.isAdmin
-            ? 'Profile saved. Admin Console access is active.'
+            ? 'Profile saved.'
             : 'Profile updated.',
       );
     } catch (e) {
@@ -95,7 +95,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Delete Account?'),
         content: const Text(
-          'This permanently removes your anonymous client profile from AnonCare. This action cannot be undone.',
+          'This permanently removes your profile from AnonCare. This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -184,9 +184,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             decoration: const InputDecoration(
-                              labelText: 'Recovery / Admin Email (Optional)',
+                              labelText: 'Recovery Email ',
                               helperText:
-                              'Matching an admin email unlocks the Admin Console.',
+                              'Recovery Email.',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -309,7 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onChanged: s.setTextScale,
                           ),
                           const SizedBox(height: 8),
-                          const Text('Font Family'),
+                          const Text('Font'),
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,

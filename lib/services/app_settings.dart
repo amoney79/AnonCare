@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
 
 class SessionWallpaperOption {
   final String id;
@@ -117,7 +117,7 @@ class AppSettings extends ChangeNotifier {
     await _persistString(_keyFontFamily, normalized);
   }
   Future<void> setSessionWallpaper(String id) async {
-    final validId = kSessionWallpapers.any((w) => w.id == id )
+    kSessionWallpapers.any((w) => w.id == id )
         ? id
         : defaultWallpaperId;
   }
