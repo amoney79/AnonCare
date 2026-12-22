@@ -78,7 +78,7 @@ const List<AvatarOption> kAvatarOptions = [
   AvatarOption(id: 'panda', emoji: '🐼', bgColor: Color(0xFFF1F5F9)),
   AvatarOption(id: 'koala', emoji: '🐨', bgColor: Color(0xFFF3F4F6)),
   AvatarOption(id: 'rabbit', emoji: '🐰', bgColor: Color(0xFFFCE7F3)),
-  AvatarOption(id: 'owl', emoji: '🦉', bgColor: Color(0xFFE0E7FF)),
+  AvatarOption(id: 'penguin', emoji: '🐧', bgColor: Color(0xFFE0E7FF)),
 ];
 
 String getAvatarEmoji(String id) {

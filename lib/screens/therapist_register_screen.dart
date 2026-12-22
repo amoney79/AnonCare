@@ -122,7 +122,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Passport photo & credentials submitted! Pending Admin verification.',
+            'Credentials submitted! Pending verification.',
           ),
           backgroundColor: Color(0xFF16A34A),
         ),
@@ -146,7 +146,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Text('Therapist KYC & Registration'),
+        title: const Text('Therapist Registration'),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -160,7 +160,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                 children: [
                   // Account Login Credentials
                   const Text(
-                    'Practitioner Account Credentials',
+                    'Account Credentials',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
@@ -176,7 +176,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                   TextFormField(
                     controller: _passwordController,
                     obscureText: true,
-                    decoration: _dec('Password (min 6 chars)'),
+                    decoration: _dec('Password'),
                     validator: (v) => (v == null || v.length < 6)
                         ? 'Minimum 6 characters'
                         : null,
@@ -195,7 +195,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Government Registry & Identity KYC',
+                          'Identity KYC',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
@@ -224,7 +224,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                         ),
                         const SizedBox(height: 16),
                         const Text(
-                          'Passport Photo (Upload from Device)',
+                          'Passport Photo',
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
@@ -338,7 +338,7 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                           strokeWidth: 2, color: Colors.white),
                     )
                         : const Text(
-                      'Submit Credentials for Verification',
+                      'Submit Credentials',
                       style: TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600),
                     ),

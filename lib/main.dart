@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'models/app_models.dart';
+import 'services/app_settings.dart';
 import 'services/supabase_service.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/signup_flow_screen.dart';
@@ -12,24 +14,28 @@ import 'screens/admin_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/therapy_matching_screen.dart';
 import 'screens/session_workplace_screen.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'screens/settings_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await dotenv.load(fileName: '.env');
 
-
   await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL'] !,
+    url: dotenv.env['SUPABASE_URL']!,
     publishableKey: dotenv.env['SUPABASE_ANON_KEY'],
   );
 
-  runApp(const TherapyApp());
+  final appSettings = AppSettings();
+  await appSettings.load();
+
+  runApp(TherapyApp(settings: appSettings));
 }
 
 class TherapyApp extends StatefulWidget {
-  const TherapyApp({super.key});
+  final AppSettings settings;
+
+  const TherapyApp({super.key, required this.settings});
 
   @override
   State<TherapyApp> createState() => _TherapyAppState();
@@ -46,206 +52,268 @@ class _TherapyAppState extends State<TherapyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AnonCare App',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF4F46E5),
-          surface: const Color(0xFFF8FAFC),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-      ),
-      initialRoute: '/',
-      onGenerateRoute: (settings) {
-        switch (settings.name) {
-          case '/':
-            return MaterialPageRoute(
-              builder: (context) => WelcomeScreen(
-                onGetStarted: () async {
-                  await _service.loadPlatformSettings();
-                  if (!context.mounted) return;
-                  if (_service.maintenanceMode) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content:
-                        Text('Platform is currently under maintenance.'),
-                        backgroundColor: Color(0xFFDC2626),
-                      ),
-                    );
-                    return;
-                  }
-                  if (!_service.allowNewUserSignups) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content:
-                        Text('New client signups are currently paused.'),
-                        backgroundColor: Color(0xFFD97706),
-                      ),
-                    );
-                    return;
-                  }
-                  Navigator.pushNamed(context, '/signup');
-                },
-                onTherapistSignIn: () =>
-                    Navigator.pushNamed(context, '/therapist-signin'),
-              ),
-            );
+    return ListenableBuilder(
+      listenable: widget.settings,
+      builder: (context, _) {
+        final s = widget.settings;
+        final activeFont = s.fontFamily == 'System' ? null : s.fontFamily;
 
-          case '/signup':
-            return MaterialPageRoute(
-              builder: (context) => SignupFlowScreen(
-                service: _service,
-                onComplete: (UserProfile profile) {
-                  Navigator.pushNamedAndRemoveUntil(
-                    context,
-                    '/dashboard',
-                        (route) => false,
-                    arguments: profile,
-                  );
-                },
-              ),
-            );
+        final lightTheme = ThemeData(
+          useMaterial3: true,
+          fontFamily: activeFont,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF4F46E5),
+            surface: const Color(0xFFF8FAFC),
+          ),
+          scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        );
 
-          case '/therapist-signin':
-            return MaterialPageRoute(
-              builder: (context) => TherapistAuthScreen(
-                service: _service,
-                onSignedIn: (Therapist therapist) {
-                  Navigator.pushReplacementNamed(
-                    context,
-                    '/therapist-portal',
-                    arguments: therapist,
-                  );
-                },
-                onNavigateToRegister: () =>
-                    Navigator.pushNamed(context, '/therapist-register'),
-              ),
-            );
+        final darkTheme = ThemeData(
+          useMaterial3: true,
+          fontFamily: activeFont,
+          brightness: Brightness.dark,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF4F46E5),
+            brightness: Brightness.dark,
+          ),
+        );
 
-          case '/therapist-register':
-            return MaterialPageRoute(
-              builder: (context) => TherapistRegisterScreen(
-                service: _service,
-                onRegistered: (Therapist therapist) {
-                  Navigator.pushReplacementNamed(
-                    context,
-                    '/therapist-portal',
-                    arguments: therapist,
-                  );
-                },
+        return MaterialApp(
+          title: 'AnonCare App',
+          debugShowCheckedModeBanner: false,
+          themeMode: s.themeMode,
+          theme: lightTheme,
+          darkTheme: darkTheme,
+          builder: (context, child) {
+            return MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(s.textScale),
               ),
+              child: child ?? const SizedBox.shrink(),
             );
-
-          case '/therapist-portal':
-            final therapist = settings.arguments as Therapist;
-            return MaterialPageRoute(
-              builder: (context) => TherapistPortalScreen(
-                therapist: therapist,
-                service: _service,
-              ),
-            );
-
-          case '/admin-signin':
-            return MaterialPageRoute(
-              builder: (context) => AdminAuthScreen(
-                service: _service,
-                onAuthenticated: (AdminProfile admin) {
-                  Navigator.pushReplacementNamed(
-                    context,
-                    '/admin',
-                    arguments: admin,
-                  );
-                },
-              ),
-            );
-
-          case '/admin':
-            final admin = settings.arguments as AdminProfile;
-            return MaterialPageRoute(
-              builder: (context) => AdminScreen(
-                adminProfile: admin,
-                service: _service,
-              ),
-            );
-
-          case '/dashboard':
-            final profile = settings.arguments as UserProfile;
-            return MaterialPageRoute(
-              builder: (context) => DashboardScreen(
-                userProfile: profile,
-                service: _service,
-                onSelectTherapy: (String therapyId) {
-                  Navigator.pushNamed(
-                    context,
-                    '/matching',
-                    arguments: {
-                      'profile': profile,
-                      'therapyType': therapyId,
+          },
+          initialRoute: '/',
+          onGenerateRoute: (routeSettings) {
+            switch (routeSettings.name) {
+              case '/':
+                return MaterialPageRoute(
+                  builder: (context) => WelcomeScreen(
+                    onGetStarted: () async {
+                      await _service.loadPlatformSettings();
+                      if (!context.mounted) return;
+                      if (_service.maintenanceMode) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                                'Platform is currently under maintenance.'),
+                            backgroundColor: Color(0xFFDC2626),
+                          ),
+                        );
+                        return;
+                      }
+                      if (!_service.allowNewUserSignups) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                                'New client signups are currently paused.'),
+                            backgroundColor: Color(0xFFD97706),
+                          ),
+                        );
+                        return;
+                      }
+                      Navigator.pushNamed(context, '/signup');
                     },
-                  );
-                },
-              ),
-            );
+                    onTherapistSignIn: () =>
+                        Navigator.pushNamed(context, '/therapist-signin'),
+                  ),
+                );
 
-          case '/matching':
-            final args = settings.arguments as Map<String, dynamic>;
-            final profile = args['profile'] as UserProfile;
-            final therapyType = args['therapyType'] as String;
-            return MaterialPageRoute(
-              builder: (context) => TherapyMatchingScreen(
-                userProfile: profile,
-                therapyType: therapyType,
-                service: _service,
-                onBack: () => Navigator.pop(context),
-                onStartSession: ({
-                  Therapist? therapist,
-                  PeerGroup? peerGroup,
-                  String sessionFormat = 'chat',
-                }) {
-                  Navigator.pushNamed(
-                    context,
-                    '/session',
-                    arguments: {
-                      'profile': profile,
-                      'therapyType': therapyType,
-                      'therapist': therapist,
-                      'peerGroup': peerGroup,
-                      'sessionFormat': sessionFormat,
+              case '/signup':
+                return MaterialPageRoute(
+                  builder: (context) => SignupFlowScreen(
+                    service: _service,
+                    onComplete: (UserProfile profile) {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        '/dashboard',
+                            (route) => false,
+                        arguments: profile,
+                      );
                     },
-                  );
-                },
-              ),
-            );
+                  ),
+                );
 
-          case '/session':
-            final args = settings.arguments as Map<String, dynamic>;
-            final profile = args['profile'] as UserProfile;
-            final therapyType = args['therapyType'] as String;
-            final therapist = args['therapist'] as Therapist?;
-            final peerGroup = args['peerGroup'] as PeerGroup?;
-            final sessionFormat = args['sessionFormat'] as String? ?? 'chat';
-            return MaterialPageRoute(
-              builder: (context) => SessionWorkspaceScreen(
-                userProfile: profile,
-                therapyType: therapyType,
-                therapist: therapist,
-                peerGroup: peerGroup,
-                sessionFormat: sessionFormat,
-                service: _service,
-                onEndSession: () {
-                  Navigator.popUntil(
-                    context,
-                    ModalRoute.withName('/dashboard'),
-                  );
-                },
-              ),
-            );
+              case '/therapist-signin':
+                return MaterialPageRoute(
+                  builder: (context) => TherapistAuthScreen(
+                    service: _service,
+                    onSignedIn: (Therapist therapist) {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        '/therapist-portal',
+                        arguments: therapist,
+                      );
+                    },
+                    onNavigateToRegister: () =>
+                        Navigator.pushNamed(context, '/therapist-register'),
+                  ),
+                );
 
-          default:
-            return null;
-        }
+              case '/therapist-register':
+                return MaterialPageRoute(
+                  builder: (context) => TherapistRegisterScreen(
+                    service: _service,
+                    onRegistered: (Therapist therapist) {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        '/therapist-portal',
+                        arguments: therapist,
+                      );
+                    },
+                  ),
+                );
+
+              case '/therapist-portal':
+                final therapist = routeSettings.arguments as Therapist;
+                return MaterialPageRoute(
+                  builder: (context) => TherapistPortalScreen(
+                    therapist: therapist,
+                    service: _service,
+                  ),
+                );
+
+              case '/admin-signin':
+                return MaterialPageRoute(
+                  builder: (context) => AdminAuthScreen(
+                    service: _service,
+                    onAuthenticated: (AdminProfile admin) {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        '/admin',
+                        arguments: admin,
+                      );
+                    },
+                  ),
+                );
+
+              case '/admin':
+                final admin = routeSettings.arguments as AdminProfile;
+                return MaterialPageRoute(
+                  builder: (context) => AdminScreen(
+                    adminProfile: admin,
+                    service: _service,
+                  ),
+                );
+
+              case '/dashboard':
+                final profile = routeSettings.arguments as UserProfile;
+                return MaterialPageRoute(
+                  builder: (context) => DashboardScreen(
+                    userProfile: profile,
+                    service: _service,
+                    onSelectTherapy: (String therapyId) {
+                      Navigator.pushNamed(
+                        context,
+                        '/matching',
+                        arguments: {
+                          'profile': profile,
+                          'therapyType': therapyId,
+                        },
+                      );
+                    },
+                  ),
+                );
+
+              case '/settings':
+                final args = routeSettings.arguments;
+                late final UserProfile profile;
+                ValueChanged<UserProfile>? onProfileUpdated;
+
+                if (args is Map<String, dynamic>) {
+                  profile = args['profile'] as UserProfile;
+                  onProfileUpdated =
+                  args['onProfileUpdated'] as ValueChanged<UserProfile>?;
+                } else {
+                  profile = args as UserProfile;
+                }
+
+                return MaterialPageRoute(
+                  builder: (context) => SettingsScreen(
+                    userProfile: profile,
+                    service: _service,
+                    settings: widget.settings,
+                    onProfileUpdated: (updated) {
+                      onProfileUpdated?.call(updated);
+                    },
+                    onSignedOut: () {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        '/',
+                            (route) => false,
+                      );
+                    },
+                  ),
+                );
+
+              case '/matching':
+                final args = routeSettings.arguments as Map<String, dynamic>;
+                final profile = args['profile'] as UserProfile;
+                final therapyType = args['therapyType'] as String;
+                return MaterialPageRoute(
+                  builder: (context) => TherapyMatchingScreen(
+                    userProfile: profile,
+                    therapyType: therapyType,
+                    service: _service,
+                    onBack: () => Navigator.pop(context),
+                    onStartSession: ({
+                      Therapist? therapist,
+                      PeerGroup? peerGroup,
+                      String sessionFormat = 'chat',
+                    }) {
+                      Navigator.pushNamed(
+                        context,
+                        '/session',
+                        arguments: {
+                          'profile': profile,
+                          'therapyType': therapyType,
+                          'therapist': therapist,
+                          'peerGroup': peerGroup,
+                          'sessionFormat': sessionFormat,
+                        },
+                      );
+                    },
+                  ),
+                );
+
+              case '/session':
+                final args = routeSettings.arguments as Map<String, dynamic>;
+                final profile = args['profile'] as UserProfile;
+                final therapyType = args['therapyType'] as String;
+                final therapist = args['therapist'] as Therapist?;
+                final peerGroup = args['peerGroup'] as PeerGroup?;
+                final sessionFormat = args['sessionFormat'] as String? ?? 'chat';
+                return MaterialPageRoute(
+                  builder: (context) => SessionWorkspaceScreen(
+                    userProfile: profile,
+                    therapyType: therapyType,
+                    therapist: therapist,
+                    peerGroup: peerGroup,
+                    sessionFormat: sessionFormat,
+                    service: _service,
+                    onEndSession: () {
+                      Navigator.popUntil(
+                        context,
+                        ModalRoute.withName('/dashboard'),
+                      );
+                    },
+                  ),
+                );
+
+              default:
+                return null;
+            }
+          },
+        );
       },
     );
   }

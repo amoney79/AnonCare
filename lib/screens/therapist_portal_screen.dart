@@ -149,7 +149,7 @@ class _TherapistPortalScreenState extends State<TherapistPortalScreen> {
         backgroundColor: Colors.white,
         title: Text(
           isApproved
-              ? 'Therapist Console • $displayName'
+              ? 'Therapist • $displayName'
               : 'Application Status • $displayName',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
@@ -319,7 +319,7 @@ class _TherapistPortalScreenState extends State<TherapistPortalScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Create Self-Guided Program (Minimum 6 Steps)',
+                            'Create Self-Guided Program',
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w600,
@@ -354,7 +354,7 @@ class _TherapistPortalScreenState extends State<TherapistPortalScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text(
-                                'Number of Steps (Min 6):',
+                                'Number of Steps:',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,

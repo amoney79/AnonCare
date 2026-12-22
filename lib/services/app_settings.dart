@@ -117,11 +117,15 @@ class AppSettings extends ChangeNotifier {
     await _persistString(_keyFontFamily, normalized);
   }
   Future<void> setSessionWallpaper(String id) async {
-    kSessionWallpapers.any((w) => w.id == id )
-        ? id
-        : defaultWallpaperId;
+    final validId =
+        kSessionWallpapers.any((w) => w.id == id) ? id : defaultWallpaperId;
+    if (_sessionWallpaperId == validId) return;
+    _sessionWallpaperId = validId;
+    notifyListeners();
+    await _persistString(_keyWallpaperId, validId);
   }
-Future<void> resetToDefaults() async {
+
+  Future<void> resetToDefaults() async {
     _themeMode = ThemeMode.light;
     _textScale = 1.0;
     _fontFamily = 'System';
@@ -135,14 +139,17 @@ Future<void> resetToDefaults() async {
       prefs.remove(_keyFontFamily),
       prefs.remove(_keyWallpaperId),
     ]);
-}
+  }
+
   ThemeMode _parseThemeMode(String? value) {
     switch (value) {
-      case'dark':
+      case 'dark':
+        return ThemeMode.dark;
+      case 'system':
         return ThemeMode.system;
       case 'light':
-        default:
-          return ThemeMode.light;
+      default:
+        return ThemeMode.light;
     }
   }
 

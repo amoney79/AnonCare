@@ -20,10 +20,12 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<List<SelfGuidedProgram>> _programsFuture;
+  late UserProfile _currentProfile;
 
   @override
   void initState() {
     super.initState();
+    _currentProfile = widget.userProfile;
     _programsFuture = widget.service.fetchSelfGuidedPrograms();
   }
 
@@ -182,7 +184,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 ),
                                 alignment: Alignment.center,
                                 child: Text(
-                                  getAvatarEmoji(widget.userProfile.avatar),
+                                  getAvatarEmoji(_currentProfile.avatar),
                                   style: const TextStyle(fontSize: 22),
                                 ),
                               ),
@@ -191,7 +193,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Welcome back, ${widget.userProfile.pseudonym}',
+                                    'Welcome back, ${_currentProfile.pseudonym}',
                                     style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
@@ -204,7 +206,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           size: 13, color: Color(0xFF64748B)),
                                       SizedBox(width: 4),
                                       Text(
-                                        'Anonymous',
+                                        'Protected & Anonymous',
                                         style: TextStyle(
                                             fontSize: 12.5,
                                             color: Color(0xFF64748B)),
@@ -216,14 +218,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ],
                           ),
 
-                          // Dynamic Therapist Action + Conditional Admin Button
+                          // Dynamic Therapist Action + Conditional Admin Button + Settings
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               _buildTherapistActionButton(context),
-                              if (widget.userProfile.isAdmin)
+                              if (_currentProfile.isAdmin)
                                 ElevatedButton.icon(
                                   onPressed: () {
                                     if (widget.service.currentAdmin != null) {
@@ -249,6 +251,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                     ),
                                   ),
                                 ),
+                              IconButton(
+                                tooltip: 'Settings',
+                                icon: const Icon(Icons.settings_outlined,
+                                    color: Color(0xFF475569)),
+                                onPressed: () {
+                                  Navigator.pushNamed(
+                                    context,
+                                    '/settings',
+                                    arguments: {
+                                      'profile': _currentProfile,
+                                      'onProfileUpdated': (UserProfile updated) {
+                                        setState(() {
+                                          _currentProfile = updated;
+                                        });
+                                      },
+                                    },
+                                  );
+                                },
+                              ),
                             ],
                           ),
                         ],
