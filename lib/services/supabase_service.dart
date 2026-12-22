@@ -84,21 +84,44 @@ class SupabaseService extends ChangeNotifier {
 
   Future<AdminProfile?> verifyAdminEmail(String email) async {
     final normalized = email.trim().toLowerCase();
-    if (normalized.isEmpty) return null;
-    try {
-      final row = await client
-          .from('admin_profiles')
-          .select()
-          .ilike('email', normalized)
-          .maybeSingle();
-      if (row == null) return null;
-      final admin = AdminProfile.fromMap(row);
-      currentAdmin = admin;
+    if (normalized.isEmpty) {
+      currentAdmin = null;
       notifyListeners();
-      return admin;
-    } catch (e) {
-      debugPrint('[Supabase verifyAdminEmail Error] $e');
       return null;
+    }
+
+    try {
+      final result = await client.rpc(
+        'match_admin_profile',
+        params: {'check_email': normalized},
+      );
+
+      final rows = result is List
+          ? result
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList()
+          : [];
+
+        if (rows.isEmpty) {
+        currentAdmin = null;
+        notifyListeners();
+        return null;
+    }
+
+    final admin = AdminProfile.fromMap(rows.first);
+    currentAdmin = admin;
+    notifyListeners();
+    return admin;
+    } on PostgrestException catch (e) {
+    debugPrint('[AdminMatch RPC PG Error] code=${e.code} msg=${e.message}');
+    currentAdmin = null;
+    notifyListeners();
+    return null;
+    } catch (e) {
+    debugPrint('[AdminMatch RPC Error] $e');
+    currentAdmin = null;
+    notifyListeners();
+    return null;
     }
   }
 
@@ -147,7 +170,8 @@ class SupabaseService extends ChangeNotifier {
 
     final adminMatch =
     cleanEmail.isNotEmpty ? await verifyAdminEmail(cleanEmail) : null;
-    final therapistMatch = await _checkAndLoadTherapistByPseudonym(cleanPseudonym);
+    final therapistMatch =
+    await _checkAndLoadTherapistByPseudonym(cleanPseudonym);
 
     final inserted = await client
         .from('client_profiles')
@@ -193,7 +217,8 @@ class SupabaseService extends ChangeNotifier {
     final savedEmail = (row['email'] as String?) ?? '';
     final adminMatch =
     savedEmail.isNotEmpty ? await verifyAdminEmail(savedEmail) : null;
-    final therapistMatch = await _checkAndLoadTherapistByPseudonym(cleanPseudonym);
+    final therapistMatch =
+    await _checkAndLoadTherapistByPseudonym(cleanPseudonym);
 
     return UserProfile(
       id: row['id'].toString(),
@@ -240,14 +265,17 @@ class SupabaseService extends ChangeNotifier {
     required String avatar,
     String? email,
   }) async {
+    final cleanPseudonym = pseudonym.trim();
     final cleanEmail = (email ?? '').trim().toLowerCase();
     final adminMatch =
     cleanEmail.isNotEmpty ? await verifyAdminEmail(cleanEmail) : null;
+    final therapistMatch =
+    await _checkAndLoadTherapistByPseudonym(cleanPseudonym);
 
     final updated = await client
         .from('client_profiles')
         .update({
-      'pseudonym': pseudonym.trim(),
+      'pseudonym': cleanPseudonym,
       'avatar': avatar,
       'email': cleanEmail.isEmpty ? null : cleanEmail,
       'is_admin': adminMatch != null,
@@ -262,6 +290,8 @@ class SupabaseService extends ChangeNotifier {
       avatar: (updated['avatar'] as String?) ?? avatar,
       email: updated['email'] as String?,
       isAdmin: adminMatch != null || (updated['is_admin'] == true),
+      isTherapist: therapistMatch != null,
+      therapist: therapistMatch,
     );
   }
 

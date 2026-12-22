@@ -122,11 +122,11 @@ class _AdminScreenState extends State<AdminScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Admin Governance Console',
+                  'Admin Console',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
                 Text(
-                  'Active Pseudonym: ${widget.adminProfile.pseudonym}',
+                  'Active: ${widget.adminProfile.pseudonym}',
                   style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF4F46E5),
@@ -318,12 +318,12 @@ class _AdminScreenState extends State<AdminScreen>
               onChanged: (val) =>
                   widget.service.setGovtVerified(t.id, val ?? false),
               title: const Text(
-                'Manual Government Registry Verification',
+                'Verification',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 t.govtVerified
-                    ? 'Verified against Government Practitioner Registry.'
+                    ? 'Verified against Government Records.'
                     : 'Confirm Name (${t.legalName}), License (${t.licenseNumber}), and Profile Photo against government records.',
                 style: const TextStyle(fontSize: 12.5),
               ),
