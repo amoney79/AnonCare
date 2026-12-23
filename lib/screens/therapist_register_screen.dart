@@ -38,7 +38,10 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
   String _selectedCategory = 'cbt';
   final String _availability = 'Available today';
   final Set<String> _selectedSessionTypes = {'chat', 'audio', 'video'};
+
   bool _isSubmitting = false;
+  String? _statusMessage;
+  bool _statusIsError = false;
 
   @override
   void dispose() {
@@ -62,41 +65,45 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
         setState(() {
           _passportBytes = bytes;
           _passportFileName = platformFile.name;
+          _statusMessage = null;
         });
       }
     } catch (err) {
       debugPrint('Photo picker error: $err');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error selecting file: $err'),
-            backgroundColor: const Color(0xFFDC2626),
-          ),
-        );
-      }
+      setState(() {
+        _statusIsError = true;
+        _statusMessage = 'Error selecting passport image file: $err';
+      });
     }
   }
 
   Future<void> _submit() async {
+    setState(() => _statusMessage = null);
+
     if (!widget.service.allowTherapistApplications) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Therapist applications are currently paused by Admin.'),
-          backgroundColor: Color(0xFFDC2626),
-        ),
-      );
+      setState(() {
+        _statusIsError = true;
+        _statusMessage =
+            'Therapist applications are currently paused by System Administrator.';
+      });
       return;
     }
 
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      setState(() {
+        _statusIsError = true;
+        _statusMessage =
+            'Please fill in all required fields highlighted above.';
+      });
+      return;
+    }
 
     if (_passportBytes == null || _passportFileName == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please upload your passport photo from your device.'),
-          backgroundColor: Color(0xFFDC2626),
-        ),
-      );
+      setState(() {
+        _statusIsError = true;
+        _statusMessage =
+            'A passport photo file attachment is required for identity verification.';
+      });
       return;
     }
 
@@ -119,23 +126,30 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
       );
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Credentials submitted! Pending verification.',
-          ),
-          backgroundColor: Color(0xFF16A34A),
-        ),
-      );
+      setState(() {
+        _statusIsError = false;
+        _statusMessage =
+            'Credentials & KYC Passport uploaded successfully! Awaiting Admin approval.';
+      });
+
       widget.onRegistered(therapist);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Registration error: ${e.toString().replaceAll("Exception: ", "")}'),
-          backgroundColor: const Color(0xFFDC2626),
-        ),
-      );
+      final rawError = e.toString().replaceAll("Exception: ", "");
+      setState(() {
+        _statusIsError = true;
+        if (rawError.contains('row-level security') ||
+            rawError.contains('policy')) {
+          _statusMessage =
+              'Database RLS Restriction: Row-Level Security policy blocked therapist insertion. '
+              'Run the SQL fix script in Supabase SQL editor to allow therapist registration.';
+        } else if (rawError.contains('confirm your email')) {
+          _statusMessage =
+              'Verification Email Sent: Please check your inbox (${_emailController.text.trim()}) to confirm your email link, then click Submit Credentials again.';
+        } else {
+          _statusMessage = 'Registration Failed: $rawError';
+        }
+      });
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -320,6 +334,71 @@ class _TherapistRegisterScreenState extends State<TherapistRegisterScreen> {
                     (v == null || v.trim().isEmpty) ? 'Required' : null,
                   ),
                   const SizedBox(height: 24),
+
+                  // Persistent Field-Level Alert Message Banner
+                  if (_statusMessage != null) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: _statusIsError
+                            ? const Color(0xFFFEF2F2)
+                            : const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _statusIsError
+                              ? const Color(0xFFFECACA)
+                              : const Color(0xFFBBF7D0),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            _statusIsError
+                                ? Icons.error_outline
+                                : Icons.check_circle_outline,
+                            color: _statusIsError
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFF16A34A),
+                            size: 22,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _statusIsError
+                                      ? 'Registration Error'
+                                      : 'Application Submitted',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: _statusIsError
+                                        ? const Color(0xFF991B1B)
+                                        : const Color(0xFF166534),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _statusMessage!,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    height: 1.4,
+                                    color: _statusIsError
+                                        ? const Color(0xFFB91C1C)
+                                        : const Color(0xFF15803D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submit,
                     style: ElevatedButton.styleFrom(

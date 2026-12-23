@@ -102,10 +102,10 @@ class SupabaseService extends ChangeNotifier {
           .toList()
           : [];
 
-        if (rows.isEmpty) {
-        currentAdmin = null;
-        notifyListeners();
-        return null;
+    if (rows.isEmpty) {
+    currentAdmin = null;
+    notifyListeners();
+    return null;
     }
 
     final admin = AdminProfile.fromMap(rows.first);
@@ -441,27 +441,36 @@ class SupabaseService extends ChangeNotifier {
   }
 
   Future<String> uploadPassportPhoto(Uint8List bytes, String fileName) async {
-    debugPrint('[Supabase Storage] Uploading KYC profile photo: $fileName');
-    try {
-      final ext = fileName.contains('.') ? fileName.split('.').last : 'jpg';
-      final path = 'passports/${DateTime.now().millisecondsSinceEpoch}.$ext';
-
-      await client.storage.from('kyc-passports').uploadBinary(
-        path,
-        bytes,
-        fileOptions: FileOptions(contentType: 'image/$ext', upsert: true),
-      );
-
-      return path;
-    } on StorageException catch (e, stackTrace) {
-      debugPrint('[Supabase StorageException uploadPassportPhoto] ${e.message}');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    } catch (e, stackTrace) {
-      debugPrint('[Supabase Error uploadPassportPhoto] $e');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
+    final user = client.auth.currentUser;
+    if (user == null || client.auth.currentSession == null) {
+      throw Exception('Authentication required to upload KYC documents.');
     }
+
+    final extension = fileName.split('.').last.toLowerCase();
+    const allowedExtensions = ['jpg', 'jpeg', 'png'];
+    if (!allowedExtensions.contains(extension)) {
+      throw Exception('Only JPG, JPEG and PNG images are supported.');
+    }
+    if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+      throw Exception('Image must be between 1 byte and 5 MB.');
+    }
+
+    final contentType = extension == 'png' ? 'image/png' : 'image/jpeg';
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final randomPart = Random.secure().nextInt(1 << 32);
+    final path = '${user.id}/passports/${timestamp}_$randomPart.$extension';
+
+    debugPrint('[Supabase Storage] Uploading therapist KYC document');
+    await client.storage.from('kyc-passports').uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(
+        contentType: contentType,
+        upsert: false,
+      ),
+    );
+
+    return path;
   }
 
   Future<String> getPassportSignedUrl(String path) async {
@@ -492,55 +501,138 @@ class SupabaseService extends ChangeNotifier {
     required List<String> sessionTypes,
     required String bio,
   }) async {
-    debugPrint('[Supabase] Registering therapist application for $email');
+    final normalizedEmail = email.trim().toLowerCase();
+    debugPrint('[Supabase] Registering therapist application');
+
+    if (!allowTherapistApplications) {
+      throw Exception('Therapist applications are currently disabled.');
+    }
+    if (normalizedEmail.isEmpty || password.isEmpty) {
+      throw Exception('Email and password are required.');
+    }
+
     try {
+      // STEP 1: Check current authentication session
       User? user = client.auth.currentUser;
-      if (user == null) {
-        final authRes =
-        await client.auth.signUp(email: email, password: password);
-        user = authRes.user;
+      Session? session = client.auth.currentSession;
+
+      // STEP 2: Authenticate the applicant
+      if (session == null || user == null) {
+        debugPrint('[Supabase Auth] Establishing therapist session');
+        try {
+          final response = await client.auth.signUp(
+            email: normalizedEmail,
+            password: password,
+            emailRedirectTo: 'com.amoney.anoncare://login-callback/',
+          );
+          user = response.user ?? client.auth.currentUser;
+          session = response.session ?? client.auth.currentSession;
+
+          if (session == null && user == null) {
+            throw Exception(
+              'A verification email was sent to $normalizedEmail. '
+              'Please confirm your email link, then sign in to submit your therapist application.',
+            );
+          }
+        } on AuthException catch (e) {
+          if (e.message.toLowerCase().contains('already registered') ||
+              e.message.toLowerCase().contains('user_already_exists')) {
+            final signInRes = await client.auth.signInWithPassword(
+              email: normalizedEmail,
+              password: password,
+            );
+            user = signInRes.user ?? client.auth.currentUser;
+            session = signInRes.session ?? client.auth.currentSession;
+          } else {
+            rethrow;
+          }
+        }
       }
 
-      if (user == null) {
-        throw Exception('User registration failed.');
+      // STEP 3: Validate authenticated identity
+      if (user == null || session == null) {
+        throw Exception('Authentication is required before registration.');
+      }
+      if ((user.email ?? '').trim().toLowerCase() != normalizedEmail) {
+        throw Exception(
+          'Another account is currently signed in. '
+              'Please sign out and use your therapist account.',
+        );
       }
 
-      final photoPath =
-      await uploadPassportPhoto(passportBytes, passportFileName);
+      final userId = user.id;
+      debugPrint('[Supabase Auth] Valid therapist session established');
 
-      final inserted = await client
+      // STEP 4: Check for an existing application
+      final existing = await client
           .from('therapists')
-          .insert({
-        'user_id': user.id,
-        'legal_name': legalName,
-        'license_number': licenseNumber,
-        'passport_photo_url': photoPath,
-        'govt_verified': false,
-        'verification_status': 'pending',
-        'pseudonym': pseudonym,
-        'therapy_category': therapyCategory,
-        'specialty': specialty,
-        'experience': experience,
-        'availability': availability,
-        'session_types': sessionTypes,
-        'bio': bio,
-      })
-          .select()
-          .single();
+          .select('id')
+          .eq('user_id', userId)
+          .maybeSingle();
+      if (existing != null) {
+        throw Exception(
+          'A therapist application already exists for this account.',
+        );
+      }
 
-      currentTherapist = Therapist.fromMap(inserted);
-      notifyListeners();
-      return currentTherapist!;
+      // STEP 5: Upload verification document and insert application
+      String? uploadedPhotoPath;
+      try {
+        uploadedPhotoPath = await uploadPassportPhoto(
+          passportBytes,
+          passportFileName,
+        );
+
+        final Map<String, dynamic> insertData = {
+          'user_id': userId,
+          'legal_name': legalName.trim(),
+          'license_number': licenseNumber.trim(),
+          'passport_photo_url': uploadedPhotoPath,
+          'govt_verified': false,
+          'verification_status': 'pending',
+          'pseudonym': pseudonym.trim(),
+          'therapy_category': therapyCategory,
+          'specialty': specialty,
+          'experience': experience,
+          'availability': availability,
+          'session_types': sessionTypes,
+          'bio': bio.trim(),
+        };
+
+        final inserted = await client
+            .from('therapists')
+            .insert(insertData)
+            .select()
+            .single();
+
+        currentTherapist = Therapist.fromMap(inserted);
+        notifyListeners();
+        debugPrint('[Supabase] Therapist application submitted successfully');
+        return currentTherapist!;
+      } catch (e) {
+        if (uploadedPhotoPath != null) {
+          try {
+            await client.storage
+                .from('kyc-passports')
+                .remove([uploadedPhotoPath]);
+            debugPrint(
+              '[Supabase Storage] Failed application upload cleaned up',
+            );
+          } catch (cleanupError) {
+            debugPrint('[Supabase Storage Cleanup Error] $cleanupError');
+          }
+        }
+        rethrow;
+      }
     } on AuthException catch (e, stackTrace) {
-      debugPrint('[Supabase AuthException registerTherapist] ${e.message}');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    } on StorageException catch (e, stackTrace) {
-      debugPrint('[Supabase StorageException registerTherapist] ${e.message}');
+      debugPrint('[Supabase Auth Error registerTherapist] ${e.message}');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } on PostgrestException catch (e, stackTrace) {
-      debugPrint('[Supabase PostgrestException registerTherapist] ${e.message}');
+      debugPrint(
+        '[Supabase Database Error registerTherapist] '
+            '${e.message} | Code: ${e.code}',
+      );
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
     } catch (e, stackTrace) {
