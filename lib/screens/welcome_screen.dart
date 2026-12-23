@@ -126,26 +126,6 @@ class WelcomeScreen extends StatelessWidget {
                                   fontSize: 16, fontWeight: FontWeight.w600),
                             ),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: onTherapistSignIn,
-                            icon: const Icon(Icons.medical_services_outlined,
-                                size: 18),
-                            label: const Text(
-                              'Therapist Sign In',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w600),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF4F46E5),
-                              side: const BorderSide(color: Color(0xFFC7D2FE)),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 24, vertical: 18),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ],
