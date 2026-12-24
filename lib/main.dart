@@ -50,6 +50,39 @@ class _TherapyAppState extends State<TherapyApp> {
     _service.loadPlatformSettings();
   }
 
+  Route<dynamic> _fallbackWelcomeRoute() {
+    return MaterialPageRoute(
+      settings: const RouteSettings(name: '/'),
+      builder: (context) => WelcomeScreen(
+        onGetStarted: () async {
+          await _service.loadPlatformSettings();
+          if (!context.mounted) return;
+          if (_service.maintenanceMode) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Platform is currently under maintenance.'),
+                backgroundColor: Color(0xFFDC2626),
+              ),
+            );
+            return;
+          }
+          if (!_service.allowNewUserSignups) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('New client signups are currently paused.'),
+                backgroundColor: Color(0xFFD97706),
+              ),
+            );
+            return;
+          }
+          Navigator.pushNamed(context, '/signup');
+        },
+        onTherapistSignIn: () =>
+            Navigator.pushNamed(context, '/therapist-signin'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -94,42 +127,14 @@ class _TherapyAppState extends State<TherapyApp> {
           },
           initialRoute: '/',
           onGenerateRoute: (routeSettings) {
+            final args = routeSettings.arguments;
             switch (routeSettings.name) {
               case '/':
-                return MaterialPageRoute(
-                  builder: (context) => WelcomeScreen(
-                    onGetStarted: () async {
-                      await _service.loadPlatformSettings();
-                      if (!context.mounted) return;
-                      if (_service.maintenanceMode) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                                'Platform is currently under maintenance.'),
-                            backgroundColor: Color(0xFFDC2626),
-                          ),
-                        );
-                        return;
-                      }
-                      if (!_service.allowNewUserSignups) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                                'New client signups are currently paused.'),
-                            backgroundColor: Color(0xFFD97706),
-                          ),
-                        );
-                        return;
-                      }
-                      Navigator.pushNamed(context, '/signup');
-                    },
-                    onTherapistSignIn: () =>
-                        Navigator.pushNamed(context, '/therapist-signin'),
-                  ),
-                );
+                return _fallbackWelcomeRoute();
 
               case '/signup':
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => SignupFlowScreen(
                     service: _service,
                     onComplete: (UserProfile profile) {
@@ -145,6 +150,7 @@ class _TherapyAppState extends State<TherapyApp> {
 
               case '/therapist-signin':
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => TherapistAuthScreen(
                     service: _service,
                     onSignedIn: (Therapist therapist) {
@@ -161,6 +167,7 @@ class _TherapyAppState extends State<TherapyApp> {
 
               case '/therapist-register':
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => TherapistRegisterScreen(
                     service: _service,
                     onRegistered: (Therapist therapist) {
@@ -174,16 +181,18 @@ class _TherapyAppState extends State<TherapyApp> {
                 );
 
               case '/therapist-portal':
-                final therapist = routeSettings.arguments as Therapist;
+                if (args is! Therapist) return _fallbackWelcomeRoute();
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => TherapistPortalScreen(
-                    therapist: therapist,
+                    therapist: args,
                     service: _service,
                   ),
                 );
 
               case '/admin-signin':
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => AdminAuthScreen(
                     service: _service,
                     onAuthenticated: (AdminProfile admin) {
@@ -197,26 +206,28 @@ class _TherapyAppState extends State<TherapyApp> {
                 );
 
               case '/admin':
-                final admin = routeSettings.arguments as AdminProfile;
+                if (args is! AdminProfile) return _fallbackWelcomeRoute();
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => AdminScreen(
-                    adminProfile: admin,
+                    adminProfile: args,
                     service: _service,
                   ),
                 );
 
               case '/dashboard':
-                final profile = routeSettings.arguments as UserProfile;
+                if (args is! UserProfile) return _fallbackWelcomeRoute();
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => DashboardScreen(
-                    userProfile: profile,
+                    userProfile: args,
                     service: _service,
                     onSelectTherapy: (String therapyId) {
                       Navigator.pushNamed(
                         context,
                         '/matching',
                         arguments: {
-                          'profile': profile,
+                          'profile': args,
                           'therapyType': therapyId,
                         },
                       );
@@ -225,19 +236,22 @@ class _TherapyAppState extends State<TherapyApp> {
                 );
 
               case '/settings':
-                final args = routeSettings.arguments;
                 late final UserProfile profile;
                 ValueChanged<UserProfile>? onProfileUpdated;
 
-                if (args is Map<String, dynamic>) {
+                if (args is Map<String, dynamic> &&
+                    args['profile'] is UserProfile) {
                   profile = args['profile'] as UserProfile;
                   onProfileUpdated =
                   args['onProfileUpdated'] as ValueChanged<UserProfile>?;
+                } else if (args is UserProfile) {
+                  profile = args;
                 } else {
-                  profile = args as UserProfile;
+                  return _fallbackWelcomeRoute();
                 }
 
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => SettingsScreen(
                     userProfile: profile,
                     service: _service,
@@ -256,10 +270,15 @@ class _TherapyAppState extends State<TherapyApp> {
                 );
 
               case '/matching':
-                final args = routeSettings.arguments as Map<String, dynamic>;
+                if (args is! Map<String, dynamic> ||
+                    args['profile'] is! UserProfile ||
+                    args['therapyType'] is! String) {
+                  return _fallbackWelcomeRoute();
+                }
                 final profile = args['profile'] as UserProfile;
                 final therapyType = args['therapyType'] as String;
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => TherapyMatchingScreen(
                     userProfile: profile,
                     therapyType: therapyType,
@@ -286,13 +305,18 @@ class _TherapyAppState extends State<TherapyApp> {
                 );
 
               case '/session':
-                final args = routeSettings.arguments as Map<String, dynamic>;
+                if (args is! Map<String, dynamic> ||
+                    args['profile'] is! UserProfile ||
+                    args['therapyType'] is! String) {
+                  return _fallbackWelcomeRoute();
+                }
                 final profile = args['profile'] as UserProfile;
                 final therapyType = args['therapyType'] as String;
                 final therapist = args['therapist'] as Therapist?;
                 final peerGroup = args['peerGroup'] as PeerGroup?;
                 final sessionFormat = args['sessionFormat'] as String? ?? 'chat';
                 return MaterialPageRoute(
+                  settings: routeSettings,
                   builder: (context) => SessionWorkspaceScreen(
                     userProfile: profile,
                     therapyType: therapyType,
@@ -310,7 +334,7 @@ class _TherapyAppState extends State<TherapyApp> {
                 );
 
               default:
-                return null;
+                return _fallbackWelcomeRoute();
             }
           },
         );
