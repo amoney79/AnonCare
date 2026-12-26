@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/app_models.dart';
 import '../services/supabase_service.dart';
 
@@ -31,6 +33,11 @@ class TherapyMatchingScreen extends StatefulWidget {
 class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
   String? _selectedTherapistId;
   String _selectedSessionType = 'chat';
+  final Set<String> _joinedGroupsIds = {};
+  bool _isJoiningGroup = false;
+  String? _deletingGroupId;
+
+  String get _prefsKey => 'joined_peer_groups_${widget.userProfile.id}';
 
   late Future<List<Therapist>> _therapistsFuture;
   late Future<List<PeerGroup>> _peerGroupsFuture;
@@ -39,12 +46,98 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
   void initState() {
     super.initState();
     _loadData();
+    _loadJoinedGroups();
   }
 
   void _loadData() {
     _therapistsFuture =
         widget.service.fetchApprovedTherapists(widget.therapyType);
     _peerGroupsFuture = widget.service.fetchPeerGroups();
+  }
+
+  Future<void> _loadJoinedGroups() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(_prefsKey) ?? const [];
+    if (!mounted) return;
+    setState(() {
+      _joinedGroupsIds
+        ..clear()
+        ..addAll(saved);
+    });
+  }
+
+  Future<void> _markGroupJoined(String groupId) async {
+    _joinedGroupsIds.add(groupId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_prefsKey, _joinedGroupsIds.toList());
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _removeGroupJoined(String groupId) async {
+    _joinedGroupsIds.remove(groupId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_prefsKey, _joinedGroupsIds.toList());
+    if (mounted) setState(() {});
+  }
+
+  bool _canDeleteGroup(PeerGroup group) {
+    final isOwner = group.createdBy.trim().toLowerCase() ==
+        widget.userProfile.pseudonym.trim().toLowerCase();
+    return isOwner || widget.userProfile.isAdmin;
+  }
+
+  Future<void> _confirmAndDeleteGroup(PeerGroup group) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Support Circle?'),
+        content: Text(
+          'Delete "${group.name}"? This removes the circle and cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingGroupId = group.id);
+    try {
+      await widget.service.client
+          .from('peer_groups')
+          .delete()
+          .eq('id', group.id);
+      await _removeGroupJoined(group.id);
+      if (!mounted) return;
+      setState(_loadData);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Deleted "${group.name}".')),
+      );
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete group: ${e.message}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to delete group: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _deletingGroupId = null);
+    }
   }
 
   void _showCreatePeerGroupDialog() {
@@ -60,8 +153,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
     }
 
     final nameController = TextEditingController();
-    final scheduleController =
-    TextEditingController(text: 'Today at 7:00 PM');
+    final scheduleController = TextEditingController(text: 'Today at 7:00 PM');
     final descController = TextEditingController();
 
     showDialog(
@@ -107,20 +199,40 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              if (nameController.text.trim().isEmpty) return;
-              await widget.service.createPeerGroup(
-                name: nameController.text.trim(),
-                createdBy: widget.userProfile.pseudonym,
-                nextSession: scheduleController.text.trim().isEmpty
-                    ? 'Open Now'
-                    : scheduleController.text.trim(),
-                description: descController.text.trim().isEmpty
-                    ? 'Peer-led anonymous support circle.'
-                    : descController.text.trim(),
-              );
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              setState(_loadData);
+              final name = nameController.text.trim();
+              if (name.isEmpty) return;
+
+              try {
+                final inserted = await widget.service.client
+                    .from('peer_groups')
+                    .insert({
+                  'name': name,
+                  'created_by': widget.userProfile.pseudonym,
+                  'members': 1,
+                  'next_session': scheduleController.text.trim().isEmpty
+                      ? 'Open Now'
+                      : scheduleController.text.trim(),
+                  'description': descController.text.trim().isEmpty
+                      ? 'Peer-led anonymous support circle.'
+                      : descController.text.trim(),
+                })
+                    .select()
+                    .single();
+
+                final createdId = inserted['id']?.toString();
+                if (createdId != null) {
+                  await _markGroupJoined(createdId);
+                }
+                if (!ctx.mounted || !mounted) return;
+                Navigator.pop(ctx);
+                setState(_loadData);
+              } on PostgrestException catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                      content: Text('Could not create circle: ${e.message}')),
+                );
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4F46E5),
@@ -268,7 +380,6 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                               );
                             },
                           ),
-
                         const SizedBox(height: 16),
                         // Safety Notice
                         Container(
@@ -276,8 +387,7 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFEEF2FF),
                             borderRadius: BorderRadius.circular(14),
-                            border:
-                            Border.all(color: const Color(0xFFC7D2FE)),
+                            border: Border.all(color: const Color(0xFFC7D2FE)),
                           ),
                           child: const Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,6 +557,10 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
   }
 
   Widget _buildPeerGroupCard(PeerGroup group) {
+    final isJoined = _joinedGroupsIds.contains(group.id);
+    final canDelete = _canDeleteGroup(group);
+    final isDeleting = _deletingGroupId == group.id;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
@@ -484,19 +598,65 @@ class _TherapyMatchingScreenState extends State<TherapyMatchingScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: () async {
-                  await widget.service.joinPeerGroup(group);
-                  widget.onStartSession(peerGroup: group);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ElevatedButton(
+                    onPressed: _isJoiningGroup
+                        ? null
+                        : () async {
+                      if (isJoined) {
+                        widget.onStartSession(peerGroup: group);
+                        return;
+                      }
+                      setState(() => _isJoiningGroup = true);
+                      try {
+                        await widget.service.joinPeerGroup(group);
+                        await _markGroupJoined(group.id);
+                        if (!mounted) return;
+                        setState(_loadData);
+                        widget.onStartSession(peerGroup: group);
+                      } on PostgrestException catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                              content: Text(
+                                  'Could not join group: ${e.message}')),
+                        );
+                      } finally {
+                        if (mounted) {
+                          setState(() => _isJoiningGroup = false);
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isJoined
+                          ? const Color(0xFF0F766E)
+                          : const Color(0xFF4F46E5),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Text(isJoined ? 'Open Circle' : 'Join Group'),
                   ),
-                ),
-                child: const Text('Join Group'),
+                  if (canDelete) ...[
+                    const SizedBox(width: 6),
+                    IconButton(
+                      onPressed:
+                      isDeleting ? null : () => _confirmAndDeleteGroup(group),
+                      tooltip: 'Delete Circle',
+                      icon: isDeleting
+                          ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                          : const Icon(Icons.delete_outline,
+                          color: Color(0xFFDC2626)),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
